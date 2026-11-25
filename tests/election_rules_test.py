@@ -205,7 +205,7 @@ class PercentSumTest(parameterized.TestCase):
     )
 
 
-class PartisanPrimaryTest(absltest.TestCase):
+class PartisanPrimaryTest(parameterized.TestCase):
 
   # elements test
   def test_elections_succeeds(self):
@@ -236,33 +236,27 @@ class PartisanPrimaryTest(absltest.TestCase):
 
     election_rules.PartisanPrimary(root).check(election)
 
-  def test_party_ids_do_not_exist_no_party_partisan_primary_warns(
-      self,
-  ):
-    election_string = """
+  @parameterized.named_parameters(
+      ("no_party_partisan_primary", "partisan-primary-closed", ""),
+      (
+          "empty_party_partisan_primary",
+          "partisan-primary-closed",
+          "<PrimaryPartyIds></PrimaryPartyIds>",
+      ),
+      (
+          "white_space_partisan_primary",
+          "partisan-primary-closed",
+          "<PrimaryPartyIds>      </PrimaryPartyIds>",
+      ),
+      ("no_party_open_primary_election", "partisan-primary-open", ""),
+  )
+  def test_party_ids_do_not_exist_warns(self, election_type, party_ids):
+    election_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
-          <Type>partisan-primary-closed</Type>
-          <Contest xsi:type="CandidateContest"/>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimary(root).check(election)
-
-  def test_party_ids_do_not_exist_empty_party_partisan_primary_warns(
-      self,
-  ):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>partisan-primary-closed</Type>
+          <Type>{election_type}</Type>
           <Contest xsi:type="CandidateContest">
-            <PrimaryPartyIds></PrimaryPartyIds>
+            {party_ids}
           </Contest>
         </Election>
       </ElectionReport>
@@ -274,78 +268,16 @@ class PartisanPrimaryTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionWarning):
       election_rules.PartisanPrimary(root).check(election)
 
-  def test_party_ids_do_not_exist_white_space_partisan_primary_warns(
-      self,
-  ):
-    election_string = """
+  @parameterized.named_parameters(
+      ("general_election", "<Type>general</Type>"),
+      ("nonpartisan_primary", "<Type>primary</Type>"),
+      ("no_election_type", ""),
+  )
+  def test_missing_party_ids_succeeds(self, type_element):
+    election_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
-          <Type>partisan-primary-closed</Type>
-          <Contest xsi:type="CandidateContest">
-            <PrimaryPartyIds>      </PrimaryPartyIds>
-          </Contest>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimary(root).check(election)
-
-  def test_party_ids_do_not_exist_no_party_open_primary_election_warns(
-      self,
-  ):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>partisan-primary-open</Type>
-          <Contest xsi:type="CandidateContest"/>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimary(root).check(election)
-
-  def test_missing_party_ids_general_election_succeeds(self):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>general</Type>
-          <Contest xsi:type="CandidateContest"/>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    election_rules.PartisanPrimary(root).check(election)
-
-  def test_missing_party_ids_nonpartisan_primary_succeeds(self):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>primary</Type>
-          <Contest xsi:type="CandidateContest"/>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    election_rules.PartisanPrimary(root).check(election)
-
-  def test_missing_party_ids_no_election_type_succeeds(self):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
+          {type_element}
           <Contest xsi:type="CandidateContest"/>
         </Election>
       </ElectionReport>
@@ -444,7 +376,7 @@ class PartisanPrimaryTest(absltest.TestCase):
     )
 
 
-class PartisanPrimaryHeuristicTest(absltest.TestCase):
+class PartisanPrimaryHeuristicTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -485,49 +417,18 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
 
     self.validator.check(election)
 
-  def test_possible_primary_detected_dem_warns(self):
-    root_string = """
+  @parameterized.named_parameters(
+      ("dem", "dem"),
+      ("rep", "rep"),
+      ("lib", "lib"),
+  )
+  def test_possible_primary_detected_warns(self, party):
+    root_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
           <Type>general</Type>
           <Contest xsi:type="CandidateContest">
-            <Name>Might Be Primary (dem)</Name>
-          </Contest>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(root_string)
-    election = root.find("Election")
-    election.find("Contest").sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      self.validator.check(election)
-
-  def test_possible_primary_detected_rep_warns(self):
-    root_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>general</Type>
-          <Contest xsi:type="CandidateContest">
-            <Name>Might Be Primary (rep)</Name>
-          </Contest>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(root_string)
-    election = root.find("Election")
-    election.find("Contest").sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      self.validator.check(election)
-
-  def test_possible_primary_detected_lib_warns(self):
-    root_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>general</Type>
-          <Contest xsi:type="CandidateContest">
-            <Name>Might Be Primary (lib)</Name>
+            <Name>Might Be Primary ({party})</Name>
           </Contest>
         </Election>
       </ElectionReport>
