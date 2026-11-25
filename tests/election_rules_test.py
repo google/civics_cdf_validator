@@ -205,7 +205,7 @@ class PercentSumTest(parameterized.TestCase):
     )
 
 
-class PartisanPrimaryTest(absltest.TestCase):
+class PartisanPrimaryTest(parameterized.TestCase):
 
   # elements test
   def test_elections_succeeds(self):
@@ -236,33 +236,27 @@ class PartisanPrimaryTest(absltest.TestCase):
 
     election_rules.PartisanPrimary(root).check(election)
 
-  def test_party_ids_do_not_exist_no_party_partisan_primary_warns(
-      self,
-  ):
-    election_string = """
+  @parameterized.named_parameters(
+      ("no_party_partisan_primary", "partisan-primary-closed", ""),
+      (
+          "empty_party_partisan_primary",
+          "partisan-primary-closed",
+          "<PrimaryPartyIds></PrimaryPartyIds>",
+      ),
+      (
+          "white_space_partisan_primary",
+          "partisan-primary-closed",
+          "<PrimaryPartyIds>      </PrimaryPartyIds>",
+      ),
+      ("no_party_open_primary_election", "partisan-primary-open", ""),
+  )
+  def test_party_ids_do_not_exist_warns(self, election_type, party_ids):
+    election_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
-          <Type>partisan-primary-closed</Type>
-          <Contest xsi:type="CandidateContest"/>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimary(root).check(election)
-
-  def test_party_ids_do_not_exist_empty_party_partisan_primary_warns(
-      self,
-  ):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>partisan-primary-closed</Type>
+          <Type>{election_type}</Type>
           <Contest xsi:type="CandidateContest">
-            <PrimaryPartyIds></PrimaryPartyIds>
+            {party_ids}
           </Contest>
         </Election>
       </ElectionReport>
@@ -274,78 +268,16 @@ class PartisanPrimaryTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionWarning):
       election_rules.PartisanPrimary(root).check(election)
 
-  def test_party_ids_do_not_exist_white_space_partisan_primary_warns(
-      self,
-  ):
-    election_string = """
+  @parameterized.named_parameters(
+      ("general_election", "<Type>general</Type>"),
+      ("nonpartisan_primary", "<Type>primary</Type>"),
+      ("no_election_type", ""),
+  )
+  def test_missing_party_ids_succeeds(self, type_element):
+    election_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
-          <Type>partisan-primary-closed</Type>
-          <Contest xsi:type="CandidateContest">
-            <PrimaryPartyIds>      </PrimaryPartyIds>
-          </Contest>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimary(root).check(election)
-
-  def test_party_ids_do_not_exist_no_party_open_primary_election_warns(
-      self,
-  ):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>partisan-primary-open</Type>
-          <Contest xsi:type="CandidateContest"/>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimary(root).check(election)
-
-  def test_missing_party_ids_general_election_succeeds(self):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>general</Type>
-          <Contest xsi:type="CandidateContest"/>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    election_rules.PartisanPrimary(root).check(election)
-
-  def test_missing_party_ids_nonpartisan_primary_succeeds(self):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>primary</Type>
-          <Contest xsi:type="CandidateContest"/>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(election_string)
-    election = root.find("Election")
-    election.sourceline = 7
-
-    election_rules.PartisanPrimary(root).check(election)
-
-  def test_missing_party_ids_no_election_type_succeeds(self):
-    election_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
+          {type_element}
           <Contest xsi:type="CandidateContest"/>
         </Election>
       </ElectionReport>
@@ -444,7 +376,7 @@ class PartisanPrimaryTest(absltest.TestCase):
     )
 
 
-class PartisanPrimaryHeuristicTest(absltest.TestCase):
+class PartisanPrimaryHeuristicTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -485,49 +417,18 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
 
     self.validator.check(election)
 
-  def test_possible_primary_detected_dem_warns(self):
-    root_string = """
+  @parameterized.named_parameters(
+      ("dem", "dem"),
+      ("rep", "rep"),
+      ("lib", "lib"),
+  )
+  def test_possible_primary_detected_warns(self, party):
+    root_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
           <Type>general</Type>
           <Contest xsi:type="CandidateContest">
-            <Name>Might Be Primary (dem)</Name>
-          </Contest>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(root_string)
-    election = root.find("Election")
-    election.find("Contest").sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      self.validator.check(election)
-
-  def test_possible_primary_detected_rep_warns(self):
-    root_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>general</Type>
-          <Contest xsi:type="CandidateContest">
-            <Name>Might Be Primary (rep)</Name>
-          </Contest>
-        </Election>
-      </ElectionReport>
-    """
-    root = etree.fromstring(root_string)
-    election = root.find("Election")
-    election.find("Contest").sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      self.validator.check(election)
-
-  def test_possible_primary_detected_lib_warns(self):
-    root_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <Type>general</Type>
-          <Contest xsi:type="CandidateContest">
-            <Name>Might Be Primary (lib)</Name>
+            <Name>Might Be Primary ({party})</Name>
           </Contest>
         </Election>
       </ElectionReport>
@@ -586,7 +487,7 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
     )
 
 
-class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
+class CandidatesReferencedInRelatedContestsTest(parameterized.TestCase):
 
   def setUp(self):
     super(CandidatesReferencedInRelatedContestsTest, self).setUp()
@@ -735,11 +636,15 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
         networkx.has_path(self.validator.contest_graph, "con002", "con003")
     )
 
-  def test_invalid_composing_contest_id_fails(self):
-    election_report = """
+  @parameterized.named_parameters(
+      ("composing", "ComposingContestIds", "composing"),
+      ("subsequent", "SubsequentContestId", "subsequent"),
+  )
+  def test_invalid_related_contest_id_fails(self, tag, relationship):
+    election_report = f"""
       <ContestCollection>
         <Contest objectId="con001">
-          <ComposingContestIds>con004</ComposingContestIds>
+          <{tag}>con004</{tag}>
         </Contest>
         <Contest objectId="con002"/>
         <Contest objectId="con003"/>
@@ -752,7 +657,7 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
     self.assertEqual(
         context.exception.log_entry[0].message,
         (
-            "Contest con001 contains a composing Contest Id "
+            f"Contest con001 contains a {relationship} Contest Id "
             "(con004) that does not exist."
         ),
     )
@@ -785,28 +690,6 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
         networkx.has_path(self.validator.contest_graph, "con002", "con005")
     )
 
-  def test_invalid_subsequent_contest_id_fails(self):
-    election_report = """
-      <ContestCollection>
-        <Contest objectId="con001">
-          <SubsequentContestId>con004</SubsequentContestId>
-        </Contest>
-        <Contest objectId="con002"/>
-        <Contest objectId="con003"/>
-      </ContestCollection>
-    """
-    report_elem = etree.fromstring(election_report)
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator._construct_contest_graph(report_elem)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        (
-            "Contest con001 contains a subsequent Contest Id "
-            "(con004) that does not exist."
-        ),
-    )
-
   def test_any_contest_in_given_list_not_related_parent_child_succeeds(
       self,
   ):
@@ -829,40 +712,18 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
 
     self.assertFalse(are_related)
 
-  def test_all_contests_in_given_list_are_related_composing_rel_succeeds(
-      self,
-  ):
-    election_report = """
+  @parameterized.named_parameters(
+      ("composing", "ComposingContestIds"),
+      ("subsequent", "SubsequentContestId"),
+  )
+  def test_all_contests_in_given_list_are_related_succeeds(self, tag):
+    election_report = f"""
       <ContestCollection>
         <Contest objectId="con001">
-          <ComposingContestIds>con003</ComposingContestIds>
+          <{tag}>con003</{tag}>
         </Contest>
         <Contest objectId="con003">
-          <ComposingContestIds>con004</ComposingContestIds>
-        </Contest>
-        <Contest objectId="con004"/>
-      </ContestCollection>
-    """
-    report_elem = etree.fromstring(election_report)
-    contest_id_list = ["con001", "con003", "con004"]
-
-    self.validator._construct_contest_graph(report_elem)
-    are_related = self.validator._check_candidate_contests_are_related(
-        contest_id_list
-    )
-
-    self.assertTrue(are_related)
-
-  def test_all_contests_in_given_list_are_related_subsequent_rel_succeeds(
-      self,
-  ):
-    election_report = """
-      <ContestCollection>
-        <Contest objectId="con001">
-          <SubsequentContestId>con003</SubsequentContestId>
-        </Contest>
-        <Contest objectId="con003">
-          <SubsequentContestId>con004</SubsequentContestId>
+          <{tag}>con004</{tag}>
         </Contest>
         <Contest objectId="con004"/>
       </ContestCollection>
@@ -1007,10 +868,12 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
 
     self.validator.check(report_elem)
 
-  def test_repeat_candidates_valid_in_related_contests_composing_succeeds(
-      self,
-  ):
-    election_report = """
+  @parameterized.named_parameters(
+      ("composing", "ComposingContestIds"),
+      ("subsequent", "SubsequentContestId"),
+  )
+  def test_repeat_candidates_valid_in_related_contests_succeeds(self, tag):
+    election_report = f"""
       <ElectionReport>
         <PersonCollection>
           <Person objectId="per001"/>
@@ -1027,7 +890,7 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
         <ContestCollection>
           <Contest objectId="con001">
             <CandidateIds>can001 can002</CandidateIds>
-            <ComposingContestIds>con002</ComposingContestIds>
+            <{tag}>con002</{tag}>
           </Contest>
           <Contest objectId="con002">
             <CandidateIds>can001 can002</CandidateIds>
@@ -1103,38 +966,6 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
           </Contest>
           <Contest objectId="con003">
             <CandidateIds>can001 can003</CandidateIds>
-          </Contest>
-        </ContestCollection>
-      </ElectionReport>
-    """
-    report_elem = etree.fromstring(election_report)
-
-    self.validator.check(report_elem)
-
-  def test_repeat_candidates_valid_in_related_contests_subsequent_succeeds(
-      self,
-  ):
-    election_report = """
-      <ElectionReport>
-        <PersonCollection>
-          <Person objectId="per001"/>
-          <Person objectId="per002"/>
-        </PersonCollection>
-        <CandidateCollection>
-          <Candidate objectId="can001">
-            <PersonId>per001</PersonId>
-          </Candidate>
-          <Candidate objectId="can002">
-            <PersonId>per002</PersonId>
-          </Candidate>
-        </CandidateCollection>
-        <ContestCollection>
-          <Contest objectId="con001">
-            <CandidateIds>can001 can002</CandidateIds>
-            <SubsequentContestId>con002</SubsequentContestId>
-          </Contest>
-          <Contest objectId="con002">
-            <CandidateIds>can001 can002</CandidateIds>
           </Contest>
         </ContestCollection>
       </ElectionReport>
@@ -1366,10 +1197,12 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
         ),
     )
 
-  def test_person_has_multiple_candidates_in_related_contests_fails(
-      self,
-  ):
-    election_report = """
+  @parameterized.named_parameters(
+      ("composing", "ComposingContestIds"),
+      ("subsequent", "SubsequentContestId"),
+  )
+  def test_person_has_multiple_candidates_in_related_contests_fails(self, tag):
+    election_report = f"""
       <ElectionReport>
         <PersonCollection>
           <Person objectId="per001"/>
@@ -1392,53 +1225,7 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
         <ContestCollection>
           <Contest objectId="con001">
             <CandidateIds>can001 can003</CandidateIds>
-            <ComposingContestIds>con002</ComposingContestIds>
-          </Contest>
-          <Contest objectId="con002">
-            <CandidateIds>can002 can004</CandidateIds>
-          </Contest>
-        </ContestCollection>
-      </ElectionReport>
-    """
-    report_elem = etree.fromstring(election_report)
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(report_elem)
-    self.assertLen(context.exception.log_entry, 2)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Person per001 has separate candidates in contests that are related.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[1].message,
-        "Person per002 has separate candidates in contests that are related.",
-    )
-
-  def test_person_has_multiple_candidates_in_subsequent_contests_fails(self):
-    election_report = """
-      <ElectionReport>
-        <PersonCollection>
-          <Person objectId="per001"/>
-          <Person objectId="per002"/>
-        </PersonCollection>
-        <CandidateCollection>
-          <Candidate objectId="can001">
-            <PersonId>per001</PersonId>
-          </Candidate>
-          <Candidate objectId="can002">
-            <PersonId>per001</PersonId>
-          </Candidate>
-          <Candidate objectId="can003">
-            <PersonId>per002</PersonId>
-          </Candidate>
-          <Candidate objectId="can004">
-            <PersonId>per002</PersonId>
-          </Candidate>
-        </CandidateCollection>
-        <ContestCollection>
-          <Contest objectId="con001">
-            <CandidateIds>can001 can003</CandidateIds>
-            <SubsequentContestId>con002</SubsequentContestId>
+            <{tag}>con002</{tag}>
           </Contest>
           <Contest objectId="con002">
             <CandidateIds>can002 can004</CandidateIds>
@@ -1666,7 +1453,7 @@ class CorrectCandidateSelectionCountTest(absltest.TestCase):
     )
 
 
-class SingularPartySelectionTest(absltest.TestCase):
+class SingularPartySelectionTest(parameterized.TestCase):
 
   def setUp(self):
     super(SingularPartySelectionTest, self).setUp()
@@ -1706,11 +1493,14 @@ class SingularPartySelectionTest(absltest.TestCase):
         "ps-456-789",
     )
 
-  def test_no_parties_fails(self):
-    # Internal string is missing
-    element_string = """
-        <PartySelection objectId="ps-none">
-          <PartyIds />
+  @parameterized.named_parameters(
+      ("empty_party_ids", "ps-none", "<PartyIds />"),
+      ("blank_party_ids", "ps-blank", "<PartyIds> </PartyIds>"),
+  )
+  def test_no_parties_fails(self, object_id, party_ids):
+    element_string = f"""
+        <PartySelection objectId="{object_id}">
+          {party_ids}
         </PartySelection>
     """
     element = etree.fromstring(element_string)
@@ -1722,24 +1512,7 @@ class SingularPartySelectionTest(absltest.TestCase):
         "PartySelection has no associated parties.",
     )
     self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"),
-        "ps-none",
-    )
-    # Internal string is just blank space
-    element_string = """
-        <PartySelection objectId="ps-blank">
-          <PartyIds> </PartyIds>
-        </PartySelection>
-    """
-    element = etree.fromstring(element_string)
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(element)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "PartySelection has no associated parties.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"), "ps-blank"
+        context.exception.log_entry[0].elements[0].get("objectId"), object_id
     )
 
   def test_election_rules_include_singular_party_selection(self):
