@@ -198,6 +198,12 @@ class PercentSumTest(parameterized.TestCase):
 
     self.validator.check(element)
 
+  def test_election_rules_include_percent_sum(self):
+    self.assertIn(
+        election_rules.PercentSum,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class PartisanPrimaryTest(absltest.TestCase):
 
@@ -431,14 +437,21 @@ class PartisanPrimaryTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionWarning):
       validator.check(election)
 
+  def test_election_rules_include_partisan_primary(self):
+    self.assertIn(
+        election_rules.PartisanPrimary,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class PartisanPrimaryHeuristicTest(absltest.TestCase):
 
-  def test_elections_succeeds(self):
-    election_tree = etree.fromstring("<ElectionReport/>")
-    validator = election_rules.PartisanPrimaryHeuristic(election_tree)
+  def setUp(self):
+    super().setUp()
+    self.validator = election_rules.PartisanPrimaryHeuristic()
 
-    self.assertEqual(validator.elements(), ["Election"])
+  def test_elections_succeeds(self):
+    self.assertEqual(self.validator.elements(), ["Election"])
 
   def test_contests_that_do_not_suggest_primary_no_name_succeeds(self):
     root_string = """
@@ -452,7 +465,7 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
     root = etree.fromstring(root_string)
     election = root.find("Election")
 
-    election_rules.PartisanPrimaryHeuristic(root).check(election)
+    self.validator.check(election)
 
   def test_contests_that_do_not_suggest_primary_empty_name_succeeds(
       self,
@@ -470,7 +483,7 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
     root = etree.fromstring(root_string)
     election = root.find("Election").find("Contest")
 
-    election_rules.PartisanPrimaryHeuristic(root).check(election)
+    self.validator.check(election)
 
   def test_possible_primary_detected_dem_warns(self):
     root_string = """
@@ -488,7 +501,7 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
     election.find("Contest").sourceline = 7
 
     with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimaryHeuristic(root).check(election)
+      self.validator.check(election)
 
   def test_possible_primary_detected_rep_warns(self):
     root_string = """
@@ -506,7 +519,7 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
     election.find("Contest").sourceline = 7
 
     with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimaryHeuristic(root).check(election)
+      self.validator.check(election)
 
   def test_possible_primary_detected_lib_warns(self):
     root_string = """
@@ -524,7 +537,7 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
     election.find("Contest").sourceline = 7
 
     with self.assertRaises(loggers.ElectionWarning):
-      election_rules.PartisanPrimaryHeuristic(root).check(election)
+      self.validator.check(election)
 
   def test_primary_election_with_party_text_in_contest_name_succeeds(self):
     root_string = """
@@ -539,9 +552,8 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
     """
     root = etree.fromstring(root_string)
     election = root.find("Election")
-    validator = election_rules.PartisanPrimaryHeuristic(root)
 
-    validator.check(election)
+    self.validator.check(election)
 
   def test_possible_primary_detected_message_contains_contest_name_warns(self):
     root_string = """
@@ -557,16 +569,21 @@ class PartisanPrimaryHeuristicTest(absltest.TestCase):
     root = etree.fromstring(root_string)
     election = root.find("Election")
     contest = election.find("Contest")
-    validator = election_rules.PartisanPrimaryHeuristic(root)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      validator.check(election)
+      self.validator.check(election)
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Name of contest - Might Be Primary (rep), contains text that implies"
         " it is a partisan primary but is not marked up as such.",
     )
     self.assertEqual(context.exception.log_entry[0].elements, [contest])
+
+  def test_election_rules_include_partisan_primary_heuristic(self):
+    self.assertIn(
+        election_rules.PartisanPrimaryHeuristic,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
@@ -1497,6 +1514,12 @@ class CandidatesReferencedInRelatedContestsTest(absltest.TestCase):
 
     self.assertEqual(actual_mapping, {"per-fake": {"can-fake-1": ["con-fake"]}})
 
+  def test_election_rules_include_candidates_in_related_contests(self):
+    self.assertIn(
+        election_rules.CandidatesReferencedInRelatedContests,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ProperBallotSelectionTest(absltest.TestCase):
 
@@ -1548,12 +1571,23 @@ class ProperBallotSelectionTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionError):
       self.validator.check(element.find("Contest"))
 
+  def test_election_rules_include_proper_ballot_selection(self):
+    self.assertIn(
+        election_rules.ProperBallotSelection,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class CorrectCandidateSelectionCountTest(absltest.TestCase):
 
   def setUp(self):
     super(CorrectCandidateSelectionCountTest, self).setUp()
     self.validator = election_rules.CorrectCandidateSelectionCount()
+
+  def test_elements_returns_candidate_selection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["CandidateSelection"])
 
   def test_candidate_selection_with_missing_candidate_ids_warns(self):
     contest_string = """
@@ -1625,12 +1659,23 @@ class CorrectCandidateSelectionCountTest(absltest.TestCase):
 
     self.validator.check(element.find("BallotSelection"))
 
+  def test_election_rules_include_correct_candidate_selection_count(self):
+    self.assertIn(
+        election_rules.CorrectCandidateSelectionCount,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class SingularPartySelectionTest(absltest.TestCase):
 
   def setUp(self):
     super(SingularPartySelectionTest, self).setUp()
     self.validator = election_rules.SingularPartySelection()
+
+  def test_elements_returns_party_selection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["PartySelection"])
 
   def test_one_party_valid_succeeds(self):
     element_string = """
@@ -1697,8 +1742,23 @@ class SingularPartySelectionTest(absltest.TestCase):
         context.exception.log_entry[0].elements[0].get("objectId"), "ps-blank"
     )
 
+  def test_election_rules_include_singular_party_selection(self):
+    self.assertIn(
+        election_rules.SingularPartySelection,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ValidateDuplicateColorsTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = election_rules.ValidateDuplicateColors()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_contest_with_party_with_no_color_warns(self):
     test_string = """
@@ -1717,10 +1777,10 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      election_rules.ValidateDuplicateColors(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Party (par0003) in PartyContest should have either Color or"
@@ -1750,10 +1810,10 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      election_rules.ValidateDuplicateColors(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Party (par0003) in PartyContest should have either Color or"
@@ -1783,10 +1843,10 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      election_rules.ValidateDuplicateColors(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Party (par0003) in PartyContest should have either Color or"
@@ -1826,10 +1886,10 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      election_rules.ValidateDuplicateColors(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Parties have the same Color ff0000.",
@@ -1874,9 +1934,9 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
-    election_rules.ValidateDuplicateColors(election_tree).check()
+    self.validator.check()
 
   def test_contest_with_parties_with_duplicate_dark_theme_colors_warns(self):
     test_string = """
@@ -1909,10 +1969,10 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      election_rules.ValidateDuplicateColors(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Parties have the same DarkThemeColor ff0000.",
@@ -1955,10 +2015,10 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      election_rules.ValidateDuplicateColors(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Parties have the same LightThemeColor ff0000.",
@@ -2003,9 +2063,9 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
-    election_rules.ValidateDuplicateColors(election_tree).check()
+    self.validator.check()
 
   def test_contest_referencing_unknown_party_succeeds(self):
     test_string = """
@@ -2029,15 +2089,31 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = election_rules.ValidateDuplicateColors(election_tree)
+    self.validator.election_tree = etree.fromstring(test_string)
 
-    validator.check()
+    self.validator.check()
+
+  def test_election_rules_include_validate_duplicate_colors(self):
+    self.assertIn(
+        election_rules.ValidateDuplicateColors,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class MultipleCandidatesPointToTheSamePersonInTheSameContestTest(
     absltest.TestCase
 ):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = (
+        election_rules.MultipleCandidatesPointToTheSamePersonInTheSameContest()
+    )
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_valid_multiple_candidates_not_point_to_the_same_person_in_same_contest_succeeds(
       self,
@@ -2064,14 +2140,9 @@ class MultipleCandidatesPointToTheSamePersonInTheSameContestTest(
         </ContestCollection>
       </Election>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        election_rules.MultipleCandidatesPointToTheSamePersonInTheSameContest(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_invalid_multiple_candidates_point_to_the_same_person_in_same_contest_fails(
       self,
@@ -2098,15 +2169,10 @@ class MultipleCandidatesPointToTheSamePersonInTheSameContestTest(
         </ContestCollection>
       </Election>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        election_rules.MultipleCandidatesPointToTheSamePersonInTheSameContest(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertIn(
         (
             "Multiple candidates in Contest contest2 reference the same Person"
@@ -2142,14 +2208,9 @@ class MultipleCandidatesPointToTheSamePersonInTheSameContestTest(
         </ContestCollection>
       </Election>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        election_rules.MultipleCandidatesPointToTheSamePersonInTheSameContest(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_invalid_multiple_candidates_point_to_the_same_person_in_same_contest_with_two_contests_fails(
       self,
@@ -2187,15 +2248,10 @@ class MultipleCandidatesPointToTheSamePersonInTheSameContestTest(
         </ContestCollection>
       </Election>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        election_rules.MultipleCandidatesPointToTheSamePersonInTheSameContest(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertIn(
         (
             "Multiple candidates in Contest contest1 reference the same Person"
@@ -2211,12 +2267,23 @@ class MultipleCandidatesPointToTheSamePersonInTheSameContestTest(
         context.exception.log_entry[1].message,
     )
 
+  def test_election_rules_include_multiple_candidates_same_person(self):
+    self.assertIn(
+        election_rules.MultipleCandidatesPointToTheSamePersonInTheSameContest,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class SelfDeclaredCandidateMethodTest(absltest.TestCase):
 
   def setUp(self):
     super(SelfDeclaredCandidateMethodTest, self).setUp()
     self.validator = election_rules.SelfDeclaredCandidateMethod()
+
+  def test_elements_returns_candidate(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Candidate"])
 
   def test_valid_candidate_method_succeeds(self):
     self_declared_method = """
@@ -2304,12 +2371,23 @@ class SelfDeclaredCandidateMethodTest(absltest.TestCase):
         context.exception.log_entry[0].message,
     )
 
+  def test_election_rules_include_self_declared_candidate_method(self):
+    self.assertIn(
+        election_rules.SelfDeclaredCandidateMethod,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class DuplicateContestNamesTest(absltest.TestCase):
 
   def setUp(self):
     super(DuplicateContestNamesTest, self).setUp()
     self.validator = election_rules.DuplicateContestNames()
+
+  def test_elements_returns_contest_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ContestCollection"])
 
   def test_every_contest_has_a_unique_name_succeeds(self):
     root_string = """
@@ -2370,12 +2448,23 @@ class DuplicateContestNamesTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionError):
       self.validator.check(election_tree)
 
+  def test_election_rules_include_duplicate_contest_names(self):
+    self.assertIn(
+        election_rules.DuplicateContestNames,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class DuplicateBallotTitleSeatPairTest(absltest.TestCase):
 
   def setUp(self):
     super(DuplicateBallotTitleSeatPairTest, self).setUp()
-    self.duplicate_validator = election_rules.DuplicateBallotTitleSeatPair()
+    self.validator = election_rules.DuplicateBallotTitleSeatPair()
+
+  def test_elements_returns_contest_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ContestCollection"])
 
   def testEveryBallotTitleSeatPairIsUniqueBySeat(self):
     root_string = """
@@ -2395,7 +2484,7 @@ class DuplicateBallotTitleSeatPairTest(absltest.TestCase):
       </ContestCollection>
     """
     election_tree = etree.fromstring(root_string)
-    self.duplicate_validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def testEveryBallotTitleSeatPairIsUniqueByBallotTitle(self):
     root_string = """
@@ -2415,7 +2504,7 @@ class DuplicateBallotTitleSeatPairTest(absltest.TestCase):
       </ContestCollection>
     """
     election_tree = etree.fromstring(root_string)
-    self.duplicate_validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def testRaisesAnErrorIfBallotTitleSeatPairIsDuplicated(self):
     root_string = """
@@ -2436,7 +2525,7 @@ class DuplicateBallotTitleSeatPairTest(absltest.TestCase):
     """
     election_tree = etree.fromstring(root_string)
     with self.assertRaises(loggers.ElectionError):
-      self.duplicate_validator.check(election_tree)
+      self.validator.check(election_tree)
 
   def test_duplicate_pair_message_names_duplicated_title_and_seat_fails(self):
     root_string = """
@@ -2458,7 +2547,7 @@ class DuplicateBallotTitleSeatPairTest(absltest.TestCase):
     election_tree = etree.fromstring(root_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      self.duplicate_validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
         context.exception.log_entry[0].message,
@@ -2479,7 +2568,7 @@ class DuplicateBallotTitleSeatPairTest(absltest.TestCase):
       </ContestCollection>
     """
     election_tree = etree.fromstring(root_string)
-    self.duplicate_validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def testEmptyBallotTitleButDuplicateSeatIsValid(self):
     root_string = """
@@ -2493,7 +2582,13 @@ class DuplicateBallotTitleSeatPairTest(absltest.TestCase):
       </ContestCollection>
     """
     election_tree = etree.fromstring(root_string)
-    self.duplicate_validator.check(election_tree)
+    self.validator.check(election_tree)
+
+  def test_election_rules_include_duplicate_ballot_title_seat_pair(self):
+    self.assertIn(
+        election_rules.DuplicateBallotTitleSeatPair,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class ContestHasMultipleOfficesTest(absltest.TestCase):
@@ -2501,6 +2596,11 @@ class ContestHasMultipleOfficesTest(absltest.TestCase):
   def setUp(self):
     super(ContestHasMultipleOfficesTest, self).setUp()
     self.validator = election_rules.ContestHasMultipleOffices()
+
+  def test_elements_returns_candidate_and_party_contests(self):
+    elements = self.validator.elements()
+
+    self.assertCountEqual(elements, ["CandidateContest", "PartyContest"])
 
   def test_one_office_valid_succeeds(self):
     root_string = """
@@ -2566,6 +2666,12 @@ class ContestHasMultipleOfficesTest(absltest.TestCase):
     self.assertEqual(
         context.exception.log_entry[0].elements[0].get("objectId"),
         "con123",
+    )
+
+  def test_election_rules_include_contest_has_multiple_offices(self):
+    self.assertIn(
+        election_rules.ContestHasMultipleOffices,
+        election_rules.ELECTION_RULES,
     )
 
 
@@ -2793,6 +2899,12 @@ class VoteCountTypesCoherencyTest(parameterized.TestCase):
     """
 
     self.validator.check(etree.fromstring(contest))
+
+  def test_election_rules_include_vote_count_types_coherency(self):
+    self.assertIn(
+        election_rules.VoteCountTypesCoherency,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class VoteCountValidSeatsDeltaTypesTest(parameterized.TestCase):
