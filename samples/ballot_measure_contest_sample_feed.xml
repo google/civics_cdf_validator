@@ -3,6 +3,9 @@
   <Election>
     <ContestCollection>
       <Contest objectId="c-0" xsi:type="BallotMeasureContest">
+        <InternationalizedAbbreviation>
+          <Text language="en">Proposition 1</Text>
+        </InternationalizedAbbreviation>
         <BallotSelection objectId="bms-00" xsi:type="BallotMeasureSelection">
           <ExternalIdentifiers>
             <ExternalIdentifier>
@@ -109,7 +112,9 @@
           <Value>51</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
-      <Name>United States Of America</Name>
+      <InternationalizedName>
+        <Text language="en">United States Of America</Text>
+      </InternationalizedName>
       <Type>country</Type>
     </GpUnit>
     <GpUnit objectId="ru-ca-1" xsi:type="ReportingUnit">
@@ -124,7 +129,9 @@
           <Value>ocd-division/country:us/state:ca</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
-      <Name>California</Name>
+      <InternationalizedName>
+        <Text language="en">California</Text>
+      </InternationalizedName>
       <Type>state</Type>
     </GpUnit>
   </GpUnitCollection>

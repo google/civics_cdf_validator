@@ -16,12 +16,15 @@
 from __future__ import print_function
 
 import collections
+from collections.abc import Iterable, Mapping, Sequence
 import datetime
+import math
 
 from civics_cdf_validator import base
 from civics_cdf_validator import loggers
 from civics_cdf_validator.rulesets import common_rules
 from civics_cdf_validator.rulesets import rule_util
+from lxml import etree
 import networkx
 
 _CONTEST_STAGE_TYPES = frozenset([
@@ -40,47 +43,46 @@ _WINNER_POST_ELECTION_STATUSES = frozenset([
 ])
 
 
-def _get_type_or_other_type(element):
-  """Returns the OtherType text if Type is "other", else the Type text."""
-  type_element = element.find("Type")
-  other_type_element = element.find("OtherType")
-  type_text = (
-      type_element.text.strip()
-      if rule_util.element_has_text(type_element)
-      else ""
+_SEATS_DELTA_VOTE_COUNT_TYPES = frozenset([
+    "seats-delta",
+    "seats-delta-institutional",
+    "seats-delta-mandate",
+])
+
+
+class PercentSum(base.SchemaRule):
+  """Check that Contest elements have percents summing to 0 or 100.
+
+  Sums the total-percent VoteCounts of every BallotSelection and of the
+  Contest's AggregateBallotSelection, BlankBallotSelection,
+  NoneOfTheAboveBallotSelection and NullBallotSelection.
+  """
+
+  _BALLOT_SELECTION_TAGS = (
+      "BallotSelection",
+      "AggregateBallotSelection",
+      "BlankBallotSelection",
+      "NoneOfTheAboveBallotSelection",
+      "NullBallotSelection",
   )
-  other_type_text = (
-      other_type_element.text.strip()
-      if rule_util.element_has_text(other_type_element)
-      else ""
-  )
-  return other_type_text if type_text == "other" else type_text
 
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-class PercentSum(base.BaseRule):
-  """Check that Contest elements have percents summing to 0 or 100."""
-
-  def elements(self):
-    return ["Contest"]
-
-  @staticmethod
-  def fuzzy_equals(a, b, epsilon=1e-6):
-    return abs(a - b) < epsilon
-
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     sum_percents = 0.0
-    for ballot_selection in element.findall("BallotSelection"):
-      for vote_counts in ballot_selection.find("VoteCountsCollection").findall(
-          "VoteCounts"
+    for ballot_selection_tag in self._BALLOT_SELECTION_TAGS:
+      for vote_counts in element.findall(
+          f"{ballot_selection_tag}/VoteCountsCollection/VoteCounts"
       ):
         other_type = vote_counts.find("OtherType")
         if other_type is not None and other_type.text == "total-percent":
-          sum_percents += float(vote_counts.find("Count").text)
-    if not PercentSum.fuzzy_equals(
-        sum_percents, 0
-    ) and not PercentSum.fuzzy_equals(sum_percents, 100):
+          sum_percents += rule_util.get_float(vote_counts.find("Count")) or 0
+    # Only a total of 100 can be off by rounding. In the zero state, all
+    # percentages should be 0 and add up to exactly 0.
+    if sum_percents != 0 and not math.isclose(sum_percents, 100, abs_tol=1e-6):
       raise loggers.ElectionError.from_message(
-          "Contest percents do not sum to 0 or 100: %f" % sum_percents,
+          f"Contest percents do not sum to 0 or 100: {sum_percents:f}",
           [element],
       )
 
@@ -95,7 +97,12 @@ class PartisanPrimary(base.BaseRule):
 
   election_type = None
 
-  def __init__(self, election_tree, schema_tree=None, **kwargs):
+  def __init__(
+      self,
+      election_tree: etree._ElementTree,
+      schema_tree: etree._ElementTree | None = None,
+      **kwargs,
+  ) -> None:
     super(PartisanPrimary, self).__init__(election_tree, schema_tree, **kwargs)
     # There can only be one election element in a file.
     election_elem = self.election_tree.find("Election")
@@ -104,10 +111,10 @@ class PartisanPrimary(base.BaseRule):
       if election_type_elem is not None:
         self.election_type = election_type_elem.text.strip()
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Election"]
 
-  def check(self, election_elem):
+  def check(self, election_elem: etree._Element) -> None:
     election_type_elem = election_elem.find("Type")
     election_type = None
     if rule_util.element_has_text(election_type_elem):
@@ -124,8 +131,8 @@ class PartisanPrimary(base.BaseRule):
       primary_party_ids = contest_elem.find("PrimaryPartyIds")
       if not rule_util.element_has_text(primary_party_ids):
         msg = (
-            "Election is of ElectionType %s but PrimaryPartyIds is not present"
-            " or is empty" % (self.election_type)
+            f"Election is of ElectionType {self.election_type} but"
+            " PrimaryPartyIds is not present or is empty"
         )
         raise loggers.ElectionWarning.from_message(msg, [election_elem])
 
@@ -136,10 +143,10 @@ class PartisanPrimaryHeuristic(base.BaseRule):
   # Add other strings that imply this is a primary contest.
   party_text = ["(dem)", "(rep)", "(lib)"]
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Election"]
 
-  def check(self, election_elem):
+  def check(self, election_elem: etree._Element) -> None:
     election_type_elem = election_elem.find("Type")
     election_type = None
     if rule_util.element_has_text(election_type_elem):
@@ -160,9 +167,9 @@ class PartisanPrimaryHeuristic(base.BaseRule):
         for p_text in self.party_text:
           if p_text in c_name:
             msg = (
-                "Name of contest - %s, contains text that implies it is a "
-                "partisan primary but is not marked up as such."
-                % (contest_name.text)
+                f"Name of contest - {contest_name.text}, contains text that"
+                " implies it is a partisan primary but is not marked up as"
+                " such."
             )
             raise loggers.ElectionWarning.from_message(msg, [contest_elem])
 
@@ -177,15 +184,17 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
   can't span unrelated contests.
   """
 
-  def __init__(self, *args, **kwargs):
+  def __init__(self, *args, **kwargs) -> None:
     super(CandidatesReferencedInRelatedContests, self).__init__(*args, **kwargs)
     self.error_log = []
     self.contest_graph = networkx.Graph()
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ElectionReport"]
 
-  def _register_person_to_candidate_to_contests(self, election_report):
+  def _register_person_to_candidate_to_contests(
+      self, election_report: etree._Element
+  ) -> dict[str, dict[str, list[str]]]:
     person_candidate_contest_mapping = {}
 
     candidate_to_contest_mapping = {}
@@ -212,9 +221,9 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
         if candidate_id not in candidate_to_contest_mapping.keys():
           raise loggers.ElectionError.from_message(
               (
-                  "A Candidate should be referenced in a Contest. Candidate {} "
-                  "is not referenced."
-              ).format(candidate_id),
+                  "A Candidate should be referenced in a Contest. Candidate"
+                  f" {candidate_id} is not referenced."
+              ),
               [candidate],
           )
         contest_list = candidate_to_contest_mapping[candidate_id]
@@ -224,7 +233,7 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
 
     return person_candidate_contest_mapping
 
-  def _construct_contest_graph(self, election_report):
+  def _construct_contest_graph(self, election_report: etree._Element) -> None:
     contests = self.get_elements_by_class(election_report, "Contest")
     # create a node for each contest
     for contest in contests:
@@ -238,9 +247,9 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
         if not self.contest_graph.has_node(subsequent_contest_id):
           raise loggers.ElectionError.from_message(
               (
-                  "Contest {} contains a subsequent Contest Id ({}) that does "
-                  "not exist."
-              ).format(contest.get("objectId"), subsequent_contest_id),
+                  f"Contest {contest.get('objectId')} contains a subsequent"
+                  f" Contest Id ({subsequent_contest_id}) that does not exist."
+              ),
               [subsequent_contest],
           )
         self.contest_graph.add_edge(
@@ -255,14 +264,16 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
           if not self.contest_graph.has_node(child):
             raise loggers.ElectionError.from_message(
                 (
-                    "Contest {} contains a composing Contest Id ({}) that does "
-                    "not exist."
-                ).format(contest.get("objectId"), child),
+                    f"Contest {contest.get('objectId')} contains a composing"
+                    f" Contest Id ({child}) that does not exist."
+                ),
                 [composing_contests],
             )
           self.contest_graph.add_edge(contest.get("objectId"), child)
 
-  def _check_candidate_contests_are_related(self, contest_id_list):
+  def _check_candidate_contests_are_related(
+      self, contest_id_list: Sequence[str]
+  ) -> bool:
     for i in range(len(contest_id_list) - 1):
       contest_one = contest_id_list[i]
       contest_two = contest_id_list[i + 1]
@@ -273,7 +284,9 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
 
     return True
 
-  def _check_separate_candidates_not_related(self, candidate_contest_mapping):
+  def _check_separate_candidates_not_related(
+      self, candidate_contest_mapping: Mapping[str, Sequence[str]]
+  ) -> bool:
     for contests in candidate_contest_mapping.values():
       for other_contests in [
           con for con in candidate_contest_mapping.values() if con != contests
@@ -284,7 +297,7 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
               return False
     return True
 
-  def check(self, election_report):
+  def check(self, election_report: etree._Element) -> None:
     self._construct_contest_graph(election_report)
     person_candidate_to_contest_map = (
         self._register_person_to_candidate_to_contests(election_report)
@@ -294,9 +307,9 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
         related_contests = self._check_candidate_contests_are_related(contests)
         if not related_contests:
           error_message = (
-              "Candidate {} appears in the following contests "
-              "which are not all related: {}"
-          ).format(cand, ", ".join(contests))
+              f"Candidate {cand} appears in the following contests "
+              f"which are not all related: {', '.join(contests)}"
+          )
           self.error_log.append(
               loggers.LogEntry(error_message, [election_report])
           )
@@ -306,8 +319,8 @@ class CandidatesReferencedInRelatedContests(base.BaseRule):
       )
       if not sep_cand_not_related:
         error_message = (
-            "Person {} has separate candidates in contests that "
-            "are related.".format(person)
+            f"Person {person} has separate candidates in contests that "
+            "are related."
         )
         self.error_log.append(
             loggers.LogEntry(error_message, [election_report])
@@ -331,10 +344,10 @@ class ProperBallotSelection(base.BaseRule):
       "RetentionContest": "BallotMeasureSelection",
   }
 
-  def elements(self):
-    return self.con_sel_mapping.keys()
+  def elements(self) -> list[str]:
+    return list(self.con_sel_mapping)
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     tag = self.get_element_class(element)
     selections = []
     for c in self.con_sel_mapping:
@@ -344,9 +357,9 @@ class ProperBallotSelection(base.BaseRule):
       if selection_tag != self.con_sel_mapping[tag]:
         selection_id = selection.get("objectId")
         msg = (
-            "The Contest does not contain the right BallotSelection. %s "
-            "must have a %s but contains a %s, %s"
-            % (tag, self.con_sel_mapping[tag], selection_tag, selection_id)
+            "The Contest does not contain the right BallotSelection."
+            f" {tag} must have a {self.con_sel_mapping[tag]} but contains a"
+            f" {selection_tag}, {selection_id}"
         )
         raise loggers.ElectionError.from_message(msg, [element])
 
@@ -360,10 +373,10 @@ class CorrectCandidateSelectionCount(base.BaseRule):
   party list elections.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["CandidateSelection"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     selection_id = element.get("objectId")
     candidate_ids = element.findall("CandidateIds")
     if not candidate_ids:
@@ -395,10 +408,10 @@ class SingularPartySelection(base.BaseRule):
   not support this. Having multiple parties can cause undefined behavior.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["PartySelection"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     party_ids = element.find("PartyIds")
     if party_ids is None or not party_ids.text or not party_ids.text.strip():
       raise loggers.ElectionError.from_message(
@@ -418,7 +431,7 @@ class ValidateDuplicateColors(base.TreeRule):
   message.
   """
 
-  def check(self):
+  def check(self) -> None:
     party_colors_by_id = {}
     party_objects = {}
     for party in self.get_elements_by_class(self.election_tree, "Party"):
@@ -493,10 +506,10 @@ class DuplicateContestNames(base.BaseRule):
   Add Warning if duplicate ContestName found.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ContestCollection"]
 
-  def check(self, election_elt):
+  def check(self, election_elt: etree._Element) -> None:
     # Mapping for <Name> and its Contest ObjectId.
     error_log = []
     name_contest_id = {}
@@ -515,7 +528,7 @@ class DuplicateContestNames(base.BaseRule):
     for name, contests in name_contest_id.items():
       if len(contests) > 1:
         error_log.append(
-            loggers.LogEntry("Contests have the same name %s." % name, contests)
+            loggers.LogEntry(f"Contests have the same name {name}.", contests)
         )
     if error_log:
       raise loggers.ElectionError(error_log)
@@ -528,10 +541,10 @@ class DuplicateBallotTitleSeatPair(base.BaseRule):
   found.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ContestCollection"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     error_log = []
     contest_elements = element.findall("Contest")
     contests_by_title_and_seat = collections.defaultdict(list)
@@ -572,7 +585,7 @@ class DuplicateBallotTitleSeatPair(base.BaseRule):
 class MultipleCandidatesPointToTheSamePersonInTheSameContest(base.TreeRule):
   """Raise an error when multiple candidates point to the same person in the same contest."""
 
-  def check(self):
+  def check(self) -> None:
     # Keep track of rule violations
     error_log = []
     rule_violations = []
@@ -596,14 +609,18 @@ class MultipleCandidatesPointToTheSamePersonInTheSameContest(base.TreeRule):
         person_id = rule_violation[1]
         candidate_list = rule_violation[2]
         error_message = (
-            "Multiple candidates in Contest {} reference the same Person "
-            "{}. Candidates: {}"
-        ).format(contest_id, person_id, candidate_list)
+            f"Multiple candidates in Contest {contest_id} reference the same"
+            f" Person {person_id}. Candidates: {candidate_list}"
+        )
         error_log.append(loggers.LogEntry((error_message), [contest_id]))
     if error_log:
       raise loggers.ElectionError(error_log)
 
-  def _check_for_bad_candidates(self, person_id_by_candidate_id, contest):
+  def _check_for_bad_candidates(
+      self,
+      person_id_by_candidate_id: Mapping[str, str],
+      contest: etree._Element,
+  ) -> list[tuple[str, str, str]]:
     candidate_ids_by_person_id = dict()
     rule_violating_person_ids = []
     contest_id = contest.get("objectId")
@@ -619,7 +636,9 @@ class MultipleCandidatesPointToTheSamePersonInTheSameContest(base.TreeRule):
         for person_id in rule_violating_person_ids
     ]
 
-  def _get_candidate_ids_for_contest(self, contest):
+  def _get_candidate_ids_for_contest(
+      self, contest: etree._Element
+  ) -> list[str]:
     candidate_id_elements = self.get_elements_by_class(contest, "CandidateIds")
     candidate_ids = []
     for candidate_id_element in candidate_id_elements:
@@ -633,10 +652,10 @@ class SelfDeclaredCandidateMethod(base.BaseRule):
   Please update the candidate Pre election Status.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Candidate"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     status = element.find("PreElectionStatus")
     if status is not None and status.text == "self-declared":
       externalidvalues = rule_util.get_external_id_values(
@@ -654,10 +673,10 @@ class SelfDeclaredCandidateMethod(base.BaseRule):
 class ContestHasMultipleOffices(base.BaseRule):
   """Ensure that each contest has exactly one Office."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["CandidateContest", "PartyContest"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     # for each contest, get the <officeids> entity
     office_ids = element.find("OfficeIds")
     if office_ids is not None and office_ids.text:
@@ -672,7 +691,7 @@ class ContestHasMultipleOffices(base.BaseRule):
       )
 
 
-class VoteCountTypesCoherency(base.BaseRule):
+class VoteCountTypesCoherency(base.SchemaRule):
   """Ensure VoteCount types describe the appropriate votable."""
 
   PARTY_VC_TYPES = {
@@ -688,30 +707,33 @@ class VoteCountTypesCoherency(base.BaseRule):
   # Ibid.
   CAND_VC_TYPES = {"candidate-votes"}
 
-  def elements(self):
-    return ["Contest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     invalid_vc_types = None
     contest_type = ""
-    if element.get("type", "") == "CandidateContest":
+    element_class = self.get_element_class(element)
+    if element_class == "CandidateContest":
       invalid_vc_types = self.PARTY_VC_TYPES
       contest_type = "Candidate"
-    elif element.get("type", "") == "PartyContest":
+    elif element_class == "PartyContest":
       invalid_vc_types = self.CAND_VC_TYPES
       contest_type = "Party"
     if invalid_vc_types:
       errors = []
-      for ballot_selection in element.findall("BallotSelection"):
-        for vote_counts in ballot_selection.find(
-            "VoteCountsCollection"
-        ).findall("VoteCounts"):
-          vc_type = vote_counts.find("OtherType").text
-          if vc_type in invalid_vc_types:
-            errors.append(vc_type)
+      for other_type in element.findall(
+          "BallotSelection/VoteCountsCollection/VoteCounts/OtherType"
+      ):
+        if not rule_util.element_has_text(other_type):
+          continue
+        vc_type = other_type.text.strip()
+        if vc_type in invalid_vc_types:
+          errors.append(vc_type)
       if errors:
-        msg = "VoteCount types {0} should not be nested in {1} Contest".format(
-            ", ".join(errors), contest_type
+        msg = (
+            f"VoteCount types {', '.join(errors)} should not be nested in"
+            f" {contest_type} Contest"
         )
         raise loggers.ElectionError.from_message(msg, [element])
 
@@ -719,18 +741,17 @@ class VoteCountTypesCoherency(base.BaseRule):
 class VoteCountValidSeatsDeltaTypes(base.SchemaRule):
   """Ensure VoteCount seats delta types are valid."""
 
-  def elements(self):
-    return ["BallotSelection"] + list(
-        self.get_element_names_for_type("SpecialBallotSelection")
+  def elements(self) -> list[str]:
+    return (
+        ["BallotSelection"]
+        + list(self.get_all_subtypes("BallotSelection"))
+        + list(self.get_element_names_for_type("SpecialBallotSelection"))
     )
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     vote_count_types = set()
-    vote_counts_collection = element.find("VoteCountsCollection")
-    if vote_counts_collection is None:
-      return
-    for vote_counts in vote_counts_collection.findall("VoteCounts"):
-      vote_count_types.add(_get_type_or_other_type(vote_counts))
+    for vote_counts in element.findall("VoteCountsCollection/VoteCounts"):
+      vote_count_types.add(rule_util.get_type_or_other_type(vote_counts))
     if "seats-delta" in vote_count_types:
       raise loggers.ElectionError.from_message(
           "Legacy VoteCounts type seats-delta is no longer supported as of"
@@ -740,13 +761,39 @@ class VoteCountValidSeatsDeltaTypes(base.SchemaRule):
       )
 
 
+class VoteCountsNotNegative(base.BaseRule):
+  """Checks that every VoteCounts has a Count of zero or more.
+
+  Only seats-delta, seats-delta-mandate, and seats-delta-institutional
+  VoteCounts can be negative, since they report a change in the number of seats.
+  """
+
+  def elements(self) -> list[str]:
+    return ["VoteCounts"]
+
+  def check(self, element: etree._Element) -> None:
+    count_element = element.find("Count")
+    count = rule_util.get_float(count_element)
+    if count is None:
+      return
+    vote_count_type = rule_util.get_type_or_other_type(element)
+    if count < 0 and vote_count_type not in _SEATS_DELTA_VOTE_COUNT_TYPES:
+      raise loggers.ElectionError.from_message(
+          f"VoteCounts of type '{vote_count_type}' has a negative Count of"
+          f" {count_element.text.strip()}. Only"
+          f" {', '.join(sorted(_SEATS_DELTA_VOTE_COUNT_TYPES))} VoteCounts"
+          " can be negative.",
+          [element],
+      )
+
+
 class OfficeHasjurisdictionSameAsElectoralDistrict(base.BaseRule):
   """In election feeds, office has the electoral district same as jurisdiction."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Office"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     jurisdiction_values = rule_util.get_entity_info_for_value_type(
         element, "jurisdiction-id"
     )
@@ -766,13 +813,13 @@ class OfficeHasjurisdictionSameAsElectoralDistrict(base.BaseRule):
       )
 
 
-class ContestHasValidContestStage(base.BaseRule):
+class ContestHasValidContestStage(base.SchemaRule):
   """Each Contest must have a valid contest-stage."""
 
-  def elements(self):
-    return ["CandidateContest", "PartyContest", "BallotMeasureContest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     contest_stage_values = [
         contest_stage_value.strip()
         for contest_stage_value in rule_util.get_external_id_values(
@@ -782,45 +829,9 @@ class ContestHasValidContestStage(base.BaseRule):
     for contest_stage_value in contest_stage_values:
       if contest_stage_value not in _CONTEST_STAGE_TYPES:
         raise loggers.ElectionError.from_message(
-            "The contest has invalid contest-stage '{}'.".format(
-                contest_stage_value
-            ),
+            f"The contest has invalid contest-stage '{contest_stage_value}'.",
             [element],
         )
-
-
-class ElectionContainsStartAndEndDates(base.DateRule):
-  """Election elements should have start and end dates populated."""
-
-  def elements(self):
-    return ["Election"]
-
-  def check(self, element):
-    self.reset_instance_vars()
-    self.gather_dates(element)
-
-    if self.start_elem is None:
-      self.error_log.append(
-          loggers.LogEntry(
-              "Election {} is missing a start date.".format(
-                  element.get("objectId")
-              ),
-              [element],
-          )
-      )
-
-    if self.end_elem is None:
-      self.error_log.append(
-          loggers.LogEntry(
-              "Election {} is missing an end date.".format(
-                  element.get("objectId")
-              ),
-              [element],
-          )
-      )
-
-    if self.error_log:
-      raise loggers.ElectionError(self.error_log)
 
 
 class ElectionStartDates(base.DateRule):
@@ -830,10 +841,10 @@ class ElectionStartDates(base.DateRule):
   as validator could conceivably be run during an ongoing election.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Election"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     self.reset_instance_vars()
     self.gather_dates(element)
 
@@ -855,10 +866,10 @@ class ElectionEndDatesInThePast(base.DateRule):
   canceled.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Election"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     self.reset_instance_vars()
     self.gather_dates(element)
     date_type = element.find("ElectionDateType")
@@ -893,10 +904,10 @@ class ElectionEndDatesOccurAfterStartDates(base.DateRule):
   End dates should not occur before the start date.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Election"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     self.reset_instance_vars()
     self.gather_dates(element)
 
@@ -915,12 +926,15 @@ class ElectionDatesSpanContestDates(base.DateRule):
   will be considered.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ElectionReport"]
 
   def _validate_contest_dates_within_election(
-      self, election, contest, error_log
-  ):
+      self,
+      election: etree._Element,
+      contest: etree._Element,
+      error_log: list[loggers.LogEntry],
+  ) -> None:
     self.reset_instance_vars()
     self.gather_dates(election)
     election_start_date = self.start_date
@@ -942,14 +956,10 @@ class ElectionDatesSpanContestDates(base.DateRule):
     ):
       error_log.append(
           loggers.LogEntry(
-              "Contest {} with end date {} occurs after Election {} with"
-              " end date {}. Election end date should be on or after any"
-              " Contest end date.".format(
-                  contest_id,
-                  self.end_date,
-                  election_id,
-                  election_end_date,
-              ),
+              f"Contest {contest_id} with end date {self.end_date} occurs"
+              f" after Election {election_id} with end date"
+              f" {election_end_date}. Election end date should be on or after"
+              " any Contest end date.",
               [contest],
           )
       )
@@ -960,19 +970,15 @@ class ElectionDatesSpanContestDates(base.DateRule):
     ):
       error_log.append(
           loggers.LogEntry(
-              "Contest {} with start date {} occurs before Election {} with"
-              " start date {}. Election start date should be on or before"
-              " any Contest start date.".format(
-                  contest_id,
-                  self.start_date,
-                  election_id,
-                  election_start_date,
-              ),
+              f"Contest {contest_id} with start date {self.start_date}"
+              f" occurs before Election {election_id} with start date"
+              f" {election_start_date}. Election start date should be on or"
+              " before any Contest start date.",
               [contest],
           )
       )
 
-  def check(self, election_report_element):
+  def check(self, election_report_element: etree._Element) -> None:
     error_log = []
     for election in self.get_elements_by_class(
         election_report_element, "Election"
@@ -989,10 +995,10 @@ class ElectionDatesSpanContestDates(base.DateRule):
 class ElectionTypesAreCompatible(base.BaseRule):
   """Election element Type values cannot be both a general and primary type."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Election"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     election_types = element.findall("Type")
     if election_types:
       for i in range(len(election_types)):
@@ -1015,17 +1021,19 @@ class ElectionTypesAndCandidateContestTypesAreCompatible(base.BaseRule):
   CandidateContests with the general type.
   """
 
-  def _extract_text_from_elements(self, elements):
+  def _extract_text_from_elements(
+      self, elements: Iterable[etree._Element]
+  ) -> set[str]:
     return {
         element.text.strip().lower()
         for element in elements
         if rule_util.element_has_text(element)
     }
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Election"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     errors = []
     contests = self.get_elements_by_class(element, "CandidateContest")
     election_types = self._extract_text_from_elements(element.findall("Type"))
@@ -1041,9 +1049,10 @@ class ElectionTypesAndCandidateContestTypesAreCompatible(base.BaseRule):
       ):
         errors.append(
             loggers.LogEntry(
-                "Election %s includes CandidateContest %s with incompatible"
-                " type(s). General elections cannot include primary contests."
-                % (element.get("objectId"), contest.get("objectId")),
+                f"Election {element.get('objectId')} includes"
+                f" CandidateContest {contest.get('objectId')} with"
+                " incompatible type(s). General elections cannot include"
+                " primary contests.",
                 element,
             )
         )
@@ -1053,9 +1062,10 @@ class ElectionTypesAndCandidateContestTypesAreCompatible(base.BaseRule):
       ):
         errors.append(
             loggers.LogEntry(
-                "Election %s includes CandidateContest %s with incompatible"
-                " type(s). Primary elections cannot include general contests."
-                % (element.get("objectId"), contest.get("objectId")),
+                f"Election {element.get('objectId')} includes"
+                f" CandidateContest {contest.get('objectId')} with"
+                " incompatible type(s). Primary elections cannot include"
+                " general contests.",
                 element,
             )
         )
@@ -1073,10 +1083,10 @@ class DateStatusMatches(base.DateRule):
   but uncommon - raise Info level message.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["Election"]
 
-  def check(self, election_elem):
+  def check(self, election_elem: etree._Element) -> None:
     election_date_status = "confirmed"  # default value
     election_status_elem = election_elem.find("ElectionDateStatus")
 
@@ -1095,19 +1105,16 @@ class DateStatusMatches(base.DateRule):
       contest_status = contest_statuses.pop()
       if contest_status != election_date_status:
         msg = (
-            "All contests on election {} have a date status of {}, but the "
-            "election has a date status of {}.".format(
-                election_elem.get("objectId"),
-                contest_status,
-                election_date_status,
-            )
+            f"All contests on election {election_elem.get('objectId')} have"
+            f" a date status of {contest_status}, but the election has a date"
+            f" status of {election_date_status}."
         )
         raise loggers.ElectionWarning.from_message(msg, [election_elem])
     elif len(contest_statuses) > 1:
       msg = (
           "There are multiple date statuses present for the contests on "
-          "election {}.  This may be correct, but is an unusal case.  Please "
-          "confirm.".format(election_elem.get("objectId"))
+          f"election {election_elem.get('objectId')}.  This may be correct,"
+          " but is an unusal case.  Please confirm."
       )
       raise loggers.ElectionInfo.from_message(msg, [election_elem])
 
@@ -1127,10 +1134,10 @@ class ValidateInfoUriAnnotation(base.BaseRule):
       "logo-uri",
   ]
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["InfoUri"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     error_log = []
     annotation = element.attrib["Annotation"]
     if annotation not in self.info_array:
@@ -1146,30 +1153,32 @@ class FullTextMaxLength(base.BaseRule):
 
   MAX_LENGTH = 30000  # about 8-10 pages of text, 4500-5000 words
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["FullText"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     intl_text_list = element.findall("Text")
     for intl_text in intl_text_list:
       if len(intl_text.text) > self.MAX_LENGTH:
         msg = (
-            "FullText is longer than %s characters. Please remove and "
-            "include a link to the full text via InfoUri with Annotation "
-            "'fulltext'." % (self.MAX_LENGTH)
+            f"FullText is longer than {self.MAX_LENGTH} characters. Please"
+            " remove and include a link to the full text via InfoUri with"
+            " Annotation 'fulltext'."
         )
         raise loggers.ElectionWarning.from_message(msg, [element])
 
 
-class FullTextOrBallotText(base.BaseRule):
+class FullTextOrBallotText(base.SchemaRule):
   """Warn if BallotText is missing and FullText is short."""
 
   SUGGESTION_CUTOFF_LENGTH = 2500  # about 3 paragraphs, 250-300 words
 
-  def elements(self):
-    return ["BallotMeasureContest"]
+  def elements(self) -> list[str]:
+    return ["BallotMeasureContest"] + list(
+        self.get_all_subtypes("BallotMeasureContest")
+    )
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     full_text_map = rule_util.get_language_to_text_map(element.find("FullText"))
     if not full_text_map:
       return
@@ -1184,21 +1193,23 @@ class FullTextOrBallotText(base.BaseRule):
           and len(full_text_string) < self.SUGGESTION_CUTOFF_LENGTH
       ):
         msg = (
-            "Language: %s.  BallotText is missing but FullText is present "
-            "for the same language. Please confirm that FullText contains "
-            "only supplementary text and not text on the ballot itself."
-            % (language)
+            f"Language: {language}.  BallotText is missing but FullText is"
+            " present for the same language. Please confirm that FullText"
+            " contains only supplementary text and not text on the ballot"
+            " itself."
         )
         raise loggers.ElectionWarning.from_message(msg, [element])
 
 
-class BallotTitle(base.BaseRule):
+class BallotTitle(base.SchemaRule):
   """BallotTitle must exist and should usually be shorter than BallotText."""
 
-  def elements(self):
-    return ["BallotMeasureContest"]
+  def elements(self) -> list[str]:
+    return ["BallotMeasureContest"] + list(
+        self.get_all_subtypes("BallotMeasureContest")
+    )
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     ballot_title_map = rule_util.get_language_to_text_map(
         element.find("BallotTitle")
     )
@@ -1223,9 +1234,9 @@ class BallotTitle(base.BaseRule):
           ballot_text_map[language][0]
       ) < len(ballot_title_string):
         msg = (
-            "Language: %s. BallotText is missing or shorter than "
+            f"Language: {language}. BallotText is missing or shorter than "
             " Please confirm that the ballot text/question is not "
-            "in BallotTitle." % (language)
+            "in BallotTitle."
         )
         raise loggers.ElectionWarning.from_message(msg, [element])
 
@@ -1235,7 +1246,7 @@ class ImproperCandidateContest(base.TreeRule):
 
   _BALLOT_SELECTION_OPTIONS = frozenset({"yes", "no", "for", "against"})
 
-  def _gather_contest_candidates(self, contest):
+  def _gather_contest_candidates(self, contest: etree._Element) -> list[str]:
     """Return candidate ids for given contest element."""
     candidate_ids = []
     cand_id_elems = contest.findall("BallotSelection//CandidateIds")
@@ -1244,7 +1255,7 @@ class ImproperCandidateContest(base.TreeRule):
         candidate_ids.append(cand_id)
     return candidate_ids
 
-  def _gather_invalid_candidates(self):
+  def _gather_invalid_candidates(self) -> list[str]:
     """Return candidate ids that appear to be BallotMeasureSelections."""
     invalid_candidates = []
     candidates = self.get_elements_by_class(
@@ -1257,7 +1268,7 @@ class ImproperCandidateContest(base.TreeRule):
           invalid_candidates.append(candidate.get("objectId"))
     return invalid_candidates
 
-  def check(self):
+  def check(self) -> None:
     candidate_contest_mapping = {}
     contest_by_id = {}
     candidate_contests = self.get_elements_by_class(
@@ -1279,11 +1290,11 @@ class ImproperCandidateContest(base.TreeRule):
           flagged_candidates.append(cand_id)
       if flagged_candidates:
         warning_message = (
-            "Candidates {} should be BallotMeasureSelection "
-            "elements. Similarly, Contest {} should be changed "
-            "to a BallotMeasureContest instead of a "
-            "CandidateContest."
-        ).format(", ".join(flagged_candidates), contest_id)
+            f"Candidates {', '.join(flagged_candidates)} should be"
+            " BallotMeasureSelection elements. Similarly, Contest"
+            f" {contest_id} should be changed to a BallotMeasureContest"
+            " instead of a CandidateContest."
+        )
         warning_log.append(
             loggers.LogEntry(warning_message, [contest_by_id[contest_id]])
         )
@@ -1299,12 +1310,12 @@ class ImproperCandidateContest(base.TreeRule):
 class WinnerCountLimit(base.BaseRule):
   """Number of winners must be less than or equal to NumberElected."""
 
-  def setup(self):
+  def setup(self) -> None:
     self.candidate_post_election_status_by_object_id = (
         self._get_candidate_post_election_status_by_object_id()
     )
 
-  def _get_candidate_post_election_status_by_object_id(self):
+  def _get_candidate_post_election_status_by_object_id(self) -> dict[str, str]:
     candidate_post_election_status_by_object_id = {}
     candidates = self.get_elements_by_class(
         self.election_tree, "CandidateCollection//Candidate"
@@ -1318,16 +1329,11 @@ class WinnerCountLimit(base.BaseRule):
         )
     return candidate_post_election_status_by_object_id
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["CandidateContest"]
 
-  def check(self, element):
-    number_elected_element = element.find("NumberElected")
-    number_elected = (
-        int(number_elected_element.text)
-        if rule_util.element_has_text(number_elected_element)
-        else 1
-    )
+  def check(self, element: etree._Element) -> None:
+    number_elected = rule_util.get_integer(element.find("NumberElected")) or 1
 
     candidate_ids_elements = element.findall("BallotSelection//CandidateIds")
     candidate_ids = set()
@@ -1362,10 +1368,10 @@ class SubsequentContestIdIsValidRelatedContest(base.DateRule):
   - ComposingContestIds must not contain the original contest.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ElectionReport"]
 
-  def check(self, election_report_element):
+  def check(self, election_report_element: etree._Element) -> None:
     error_log = []
     contest_by_id = {}
     contest_end_date_by_id = {}
@@ -1459,8 +1465,8 @@ class SubsequentContestIdIsValidRelatedContest(base.DateRule):
       ):
         error_log.append(
             loggers.LogEntry(
-                "Contest %s references a subsequent contest with different "
-                "primary party ids." % contest_id,
+                f"Contest {contest_id} references a subsequent contest with"
+                " different primary party ids.",
                 [contest],
                 [contest.sourceline],
             )
@@ -1495,10 +1501,10 @@ class ComposingContestIdsAreValidRelatedContests(base.BaseRule):
   - ComposingContests must not reference each other.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ElectionReport"]
 
-  def check(self, election_report_element):
+  def check(self, election_report_element: etree._Element) -> None:
     error_log = []
 
     contests = self.get_elements_by_class(election_report_element, "Contest")
@@ -1519,9 +1525,9 @@ class ComposingContestIdsAreValidRelatedContests(base.BaseRule):
         else:
           error_log.append(
               loggers.LogEntry(
-                  "Contest %s is listed as a ComposingContest for more "
-                  "than one parent contest.  ComposingContests should be a "
-                  "strict hierarchy." % contest_id,
+                  f"Contest {contest_id} is listed as a ComposingContest for"
+                  " more than one parent contest.  ComposingContests should"
+                  " be a strict hierarchy.",
                   [contest_ids[parent_contest_id]],
               )
           )
@@ -1597,17 +1603,17 @@ class ComposingContestIdsAreValidRelatedContests(base.BaseRule):
       raise loggers.ElectionError(error_log)
 
 
-class ContestContainsValidStartDate(base.DateRule):
+class ContestContainsValidStartDate(base.DateRule, base.SchemaRule):
   """Contest elements should contain valid start dates.
 
   A warning will be raised for start dates in the past. These dates are still
   valid because the validator could be run during an ongoing election.
   """
 
-  def elements(self):
-    return ["Contest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     self.reset_instance_vars()
     self.gather_dates(element)
 
@@ -1618,17 +1624,17 @@ class ContestContainsValidStartDate(base.DateRule):
       raise loggers.ElectionWarning(self.error_log)
 
 
-class ContestContainsValidEndDate(base.DateRule):
+class ContestContainsValidEndDate(base.DateRule, base.SchemaRule):
   """Contest elements should contain valid end dates.
 
   A warning will be raised for end dates in the past. These dates are still
   valid because the validator could be run during an ongoing election.
   """
 
-  def elements(self):
-    return ["Contest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     self.reset_instance_vars()
     self.gather_dates(element)
 
@@ -1639,13 +1645,13 @@ class ContestContainsValidEndDate(base.DateRule):
       raise loggers.ElectionWarning(self.error_log)
 
 
-class ContestEndDateOccursAfterStartDate(base.DateRule):
+class ContestEndDateOccursAfterStartDate(base.DateRule, base.SchemaRule):
   """Contest elements should have end dates that occur after the start dates."""
 
-  def elements(self):
-    return ["Contest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     self.reset_instance_vars()
     self.gather_dates(element)
 
@@ -1662,10 +1668,10 @@ class ContestEndDateOccursBeforeSubsequentContestStartDate(base.DateRule):
   Contests have dates.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ElectionReport"]
 
-  def check(self, election_report_element):
+  def check(self, election_report_element: etree._Element) -> None:
     contest_by_contest_id = {}
     dates_by_contest_id = {}
 
@@ -1695,13 +1701,10 @@ class ContestEndDateOccursBeforeSubsequentContestStartDate(base.DateRule):
         if subsequent_contest_start < contest_end:
           self.error_log.append(
               loggers.LogEntry(
-                  "Contest {} with end date {} does not occur before"
-                  " subsequent contest {} with start date {}".format(
-                      contest_id,
-                      contest_end,
-                      subsequent_contest_id,
-                      subsequent_contest_start,
-                  ),
+                  f"Contest {contest_id} with end date {contest_end} does"
+                  " not occur before subsequent contest"
+                  f" {subsequent_contest_id} with start date"
+                  f" {subsequent_contest_start}",
                   [contest, contest_by_contest_id[subsequent_contest_id]],
               )
           )
@@ -1710,17 +1713,19 @@ class ContestEndDateOccursBeforeSubsequentContestStartDate(base.DateRule):
       raise loggers.ElectionError(self.error_log)
 
 
-class ContestStartDateContainsCorrespondingEndDate(base.DateRule):
+class ContestStartDateContainsCorrespondingEndDate(
+    base.DateRule, base.SchemaRule
+):
   """Contest start dates must always have corresponding end dates.
 
   A Contest can either have both StartDate and EndDate populated or neither at
   all.
   """
 
-  def elements(self):
-    return ["Contest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     self.reset_instance_vars()
     self.gather_dates(element)
 
@@ -1739,13 +1744,13 @@ class ContestStartDateContainsCorrespondingEndDate(base.DateRule):
       )
 
 
-class ValidatePollsCloseDatetimes(base.BaseRule):
+class ValidatePollsCloseDatetimes(base.SchemaRule):
   """Checks that LatestPollsClose is not before EarliestPollsClose."""
 
-  def elements(self):
-    return ["Contest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     earliest_polls_close_element = element.find("EarliestPollsClose")
     latest_polls_close_element = element.find("LatestPollsClose")
 
@@ -1780,17 +1785,17 @@ class ValidatePollsCloseDatetimes(base.BaseRule):
       )
 
 
-class ValidateResultsExpected(base.BaseRule):
+class ValidateResultsExpected(base.SchemaRule):
   """Checks that ResultsExpected is not before the first ResultsReportingStage.
 
   The ResultsExpected datetime must not be before the ExpectedStartDateTime
   of the earliest ResultsReportingStage excluding the no-results stage.
   """
 
-  def elements(self):
-    return ["Contest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     results_expected_element = element.find("ResultsExpected")
     if not rule_util.element_has_text(results_expected_element):
       return
@@ -1847,13 +1852,13 @@ class ValidateResultsExpected(base.BaseRule):
       )
 
 
-class ValidateResultsEmbargoEnd(base.BaseRule):
+class ValidateResultsEmbargoEnd(base.SchemaRule):
   """Checks that ResultsEmbargoEnd is not after the official ResultsReportingStage start."""
 
-  def elements(self):
-    return ["Contest"]
+  def elements(self) -> list[str]:
+    return ["Contest"] + list(self.get_all_subtypes("Contest"))
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     results_embargo_end_element = element.find("ResultsEmbargoEnd")
     if not rule_util.element_has_text(results_embargo_end_element):
       return
@@ -1912,10 +1917,10 @@ class ValidateResultsEmbargoEnd(base.BaseRule):
 class ResultsReportingStagesMustHaveUniqueType(base.BaseRule):
   """Checks that each ResultsReportingStage has a unique StageType per Contest."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ResultsReportingStageCollection"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     stages_by_type = collections.defaultdict(list)
     for stage in element.findall("ResultsReportingStage"):
       stage_type_element = stage.find("StageType")
@@ -1940,10 +1945,10 @@ class ResultsReportingStagesMustHaveUniqueType(base.BaseRule):
 class ValidateResultReportingStages(base.BaseRule):
   """Validates ResultsReportingStage elements in a stage collection."""
 
-  def setup(self):
+  def setup(self) -> None:
     self.composing_contest_ids = self._get_composing_contest_ids()
 
-  def _get_composing_contest_ids(self):
+  def _get_composing_contest_ids(self) -> set[str]:
     composing_contest_ids = set()
     for contest in self.get_elements_by_class(self.election_tree, "Contest"):
       composing_contest_ids_element = contest.find("ComposingContestIds")
@@ -1951,10 +1956,10 @@ class ValidateResultReportingStages(base.BaseRule):
         composing_contest_ids.update(composing_contest_ids_element.text.split())
     return composing_contest_ids
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ResultsReportingStageCollection"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     inherit_from_composed = rule_util.is_xml_true(
         element.find("InheritFromComposedContest")
     )
@@ -2017,10 +2022,10 @@ class ValidateResultReportingStages(base.BaseRule):
 class CandidateContestTypesAreCompatible(base.BaseRule):
   """CandidateContest Type values cannot have both a general and primary type."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["CandidateContest"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     primary_types = {
         "primary",
         "partisan-primary-open",
@@ -2037,10 +2042,9 @@ class CandidateContestTypesAreCompatible(base.BaseRule):
           contest_types
       ):
         raise loggers.ElectionError.from_message(
-            "CandidateContest {} has incompatible type values. A contest cannot"
-            " have both a general and primary type.".format(
-                element.get("objectId")
-            ),
+            f"CandidateContest {element.get('objectId')} has incompatible"
+            " type values. A contest cannot have both a general and primary"
+            " type.",
             [element],
         )
 
@@ -2048,10 +2052,10 @@ class CandidateContestTypesAreCompatible(base.BaseRule):
 class NotEmptyUniqueDataSourceUris(base.BaseRule):
   """Checks that DataSource entities have globally unique URIs and they are not empty."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["DataSourceCollection"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     data_source_ids_by_uri = collections.defaultdict(set)
     error_log = []
 
@@ -2061,7 +2065,7 @@ class NotEmptyUniqueDataSourceUris(base.BaseRule):
         if not rule_util.element_has_text(uri_element):
           error_log.append(
               loggers.LogEntry(
-                  "DataSource {} has an empty Uri.".format(datasource_id),
+                  f"DataSource {datasource_id} has an empty Uri.",
                   [data_source],
               )
           )
@@ -2080,9 +2084,8 @@ class NotEmptyUniqueDataSourceUris(base.BaseRule):
       ]
       error_log.append(
           loggers.LogEntry(
-              "DataSource entities {} have duplicate Uri '{}'.".format(
-                  ", ".join(data_source_ids), uri
-              ),
+              f"DataSource entities {', '.join(data_source_ids)} have"
+              f" duplicate Uri '{uri}'.",
               sorted_data_sources,
           )
       )
@@ -2094,10 +2097,10 @@ class NotEmptyUniqueDataSourceUris(base.BaseRule):
 class UniqueDataSourceLanguages(base.BaseRule):
   """Checks that Uri elements have unique languages within a DataSource."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["DataSource"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     error_log = []
     data_source_id = element.get("objectId")
     seen_uri_languages = set()
@@ -2131,10 +2134,10 @@ class UniqueDataSourceLanguages(base.BaseRule):
 class UniqueDataSourceDisplayNames(base.BaseRule):
   """Checks that DataSource entities have globally unique DisplayNames."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["DataSourceCollection"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     data_source_ids_by_name = collections.defaultdict(set)
     error_log = []
 
@@ -2145,8 +2148,8 @@ class UniqueDataSourceDisplayNames(base.BaseRule):
         if not rule_util.element_has_text(text_element):
           error_log.append(
               loggers.LogEntry(
-                  "DataSource {} has a DisplayName element without"
-                  " text.".format(data_source_id),
+                  f"DataSource {data_source_id} has a DisplayName element"
+                  " without text.",
                   [data_source],
               )
           )
@@ -2163,9 +2166,8 @@ class UniqueDataSourceDisplayNames(base.BaseRule):
       datasource_ids = [ds.get("objectId") for ds in sorted_data_sources]
       error_log.append(
           loggers.LogEntry(
-              "DataSource entities {} have duplicate DisplayName '{}'.".format(
-                  ", ".join(datasource_ids), name_text
-              ),
+              f"DataSource entities {', '.join(datasource_ids)} have"
+              f" duplicate DisplayName '{name_text}'.",
               sorted_data_sources,
           )
       )
@@ -2174,7 +2176,7 @@ class UniqueDataSourceDisplayNames(base.BaseRule):
       raise loggers.ElectionError(error_log)
 
 
-def _get_attribution_depth(element):
+def _get_attribution_depth(element: etree._Element) -> int:
   """Helper to recursively get the maximum depth of an Attribution tree."""
   children = element.findall("Attribution")
   if not children:
@@ -2182,7 +2184,7 @@ def _get_attribution_depth(element):
   return 1 + max(_get_attribution_depth(child) for child in children)
 
 
-def _get_datasource_id(element):
+def _get_datasource_id(element: etree._Element) -> str:
   """Helper to safely extract and strip the text of the DataSourceId child."""
   ds_element = element.find("DataSourceId")
   return (
@@ -2193,10 +2195,10 @@ def _get_datasource_id(element):
 class AttributionDepthLimit(base.BaseRule):
   """Checks that each top-level Attribution in a ResultsReportingStage has at most three levels of depth."""
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["ResultsReportingStage"]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     error_log = []
     # This findall query is non-recursive and only returns direct children.
     for attribution in element.findall("Attribution"):
@@ -2214,7 +2216,7 @@ class AttributionDepthLimit(base.BaseRule):
       raise loggers.ElectionError(error_log)
 
 
-def _canonicalize_cycle(cycle):
+def _canonicalize_cycle(cycle: list[str]) -> list[str]:
   """Canonicalizes a cycle by rotating it to start with the min element."""
   if not cycle:
     return []
@@ -2226,7 +2228,7 @@ def _canonicalize_cycle(cycle):
 class AttributionContainsNoCycles(base.TreeRule):
   """Checks that there are no cycles between Attribution elements."""
 
-  def check(self):
+  def check(self) -> None:
     graph = networkx.DiGraph()
 
     attributions = self.get_elements_by_class(self.election_tree, "Attribution")
@@ -2287,7 +2289,7 @@ class ValidateSpecialBallotSelectionCountedInTotal(base.BaseRule):
   AggregateBallotSelection must not have this set.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return [
         "BlankBallotSelection",
         "NullBallotSelection",
@@ -2295,7 +2297,7 @@ class ValidateSpecialBallotSelectionCountedInTotal(base.BaseRule):
         "AggregateBallotSelection",
     ]
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     counted_in_total = element.find("CountedInTotal")
     tag = element.tag
 
@@ -2325,23 +2327,20 @@ class ValidateIncludeInAggregationBallotSelections(base.BaseRule):
   the AggregateBallotSelection must also be present on that Contest.
   """
 
-  def elements(self):
+  def elements(self) -> list[str]:
     return ["CandidateContest", "PartyContest"]
 
-  def _gather_vote_counts(self, element):
+  def _gather_vote_counts(
+      self, element: etree._Element
+  ) -> collections.defaultdict[tuple[str, str], float]:
     """Gathers vote counts from a selection element grouped by type."""
     count_by_type_and_gp_unit = collections.defaultdict(float)
-    vote_counts_collection = element.find("VoteCountsCollection")
-    if vote_counts_collection is None:
-      return count_by_type_and_gp_unit
-
-    for vote_counts in vote_counts_collection.findall("VoteCounts"):
-      count_element = vote_counts.find("Count")
-      if not rule_util.element_has_text(count_element):
+    for vote_counts in element.findall("VoteCountsCollection/VoteCounts"):
+      count = rule_util.get_float(vote_counts.find("Count"))
+      if count is None:
         continue
-      count = float(count_element.text)
 
-      vote_count_type = _get_type_or_other_type(vote_counts)
+      vote_count_type = rule_util.get_type_or_other_type(vote_counts)
       gp_unit_id_element = vote_counts.find("GpUnitId")
       gp_unit_id = (
           gp_unit_id_element.text.strip()
@@ -2354,7 +2353,7 @@ class ValidateIncludeInAggregationBallotSelections(base.BaseRule):
 
     return count_by_type_and_gp_unit
 
-  def check(self, element):
+  def check(self, element: etree._Element) -> None:
     contest_id = element.get("objectId")
 
     candidate_selections = self.get_elements_by_class(
@@ -2432,7 +2431,6 @@ ELECTION_RULES = common_rules.COMMON_RULES + (
     DateStatusMatches,
     DuplicateBallotTitleSeatPair,
     DuplicateContestNames,
-    ElectionContainsStartAndEndDates,
     ElectionDatesSpanContestDates,
     ElectionEndDatesInThePast,
     ElectionEndDatesOccurAfterStartDates,
@@ -2465,6 +2463,7 @@ ELECTION_RULES = common_rules.COMMON_RULES + (
     ValidateSpecialBallotSelectionCountedInTotal,
     VoteCountTypesCoherency,
     VoteCountValidSeatsDeltaTypes,
+    VoteCountsNotNegative,
     WinnerCountLimit,
     # go/keep-sorted end
 )

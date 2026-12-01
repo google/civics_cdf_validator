@@ -262,27 +262,6 @@ class EmptyString(base.SchemaRule):
       )
 
 
-class DuplicateID(base.TreeRule):
-  """Check that the file does not contain duplicate object IDs."""
-
-  def check(self) -> None:
-    all_object_ids = set()
-    error_log = []
-    for _, element in etree.iterwalk(self.election_tree, events=("end",)):
-      if "objectId" not in element.attrib:
-        continue
-      else:
-        obj_id = element.get("objectId")
-        if not obj_id:
-          continue
-        if obj_id in all_object_ids:
-          error_log.append(loggers.LogEntry("duplicate object ID", element))
-        else:
-          all_object_ids.add(obj_id)
-    if error_log:
-      raise loggers.ElectionError(error_log)
-
-
 class ValidIDREF(base.BaseRule):
   """Check that IDREFs are valid.
 
@@ -409,16 +388,16 @@ class ValidStableID(base.BaseRule):
       raise loggers.ElectionError(error_log)
 
 
-class GpUnitOcdId(base.BaseRule):
+class GpUnitOcdId(base.SchemaRule):
   """All GpUnits MUST have a valid OCD ID."""
 
-  def elements(self):
-    return ["GpUnit", "ReportingUnit"]
+  def elements(self) -> list[str]:
+    # ReportingDevices are not expected to have OCD IDs.
+    return ["GpUnit"] + list(
+        self.get_all_subtypes("GpUnit") - {"ReportingDevice"}
+    )
 
   def check(self, element: etree._Element) -> None:
-    # ReportingDevices are not expected to have OCD IDs.
-    if self.get_element_class(element) == "ReportingDevice":
-      return
     type_element = element.find("Type")
     if (
         rule_util.element_has_text(type_element)
@@ -705,14 +684,14 @@ class BadCharactersInPersonFullName(base.BaseRule):
         )
 
 
-class IndependentPartyName(base.BaseRule):
+class IndependentPartyName(base.SchemaRule):
   """Warns on parties that contain common names indicating they are an independent party.
 
   These should instead supply the IsIndependent attribute.
   """
 
-  def elements(self):
-    return ["Party"]
+  def elements(self) -> list[str]:
+    return ["Party"] + list(self.get_all_subtypes("Party"))
 
   def check(self, party: etree._Element) -> None:
     is_independent_element = party.find("IsIndependent")
@@ -777,7 +756,7 @@ class UniqueStableID(base.TreeRule):
 
 
 class MissingStableIds(base.BaseRule):
-  """Check that each NIST object in the feed have a stable Id.
+  """Check that each CDF object in the feed have a stable Id.
 
   Add an error message if stable id is missing from the object.
   """
@@ -797,6 +776,7 @@ class MissingStableIds(base.BaseRule):
       "PartyContest",
       "Person",
       "ReportingUnit",
+      "RetentionContest",
   ]
 
   def elements(self) -> list[str]:
@@ -922,10 +902,12 @@ class AllCaps(base.BaseRule):
   """
 
   _element_field_mapping = {
+      "BallotMeasureContest": ["Name"],
       "Candidate": ["BallotName//Text"],
       "CandidateContest": ["Name"],
       "PartyContest": ["Name"],
       "Person": ["FullName//Text"],
+      "RetentionContest": ["Name"],
   }
 
   def elements(self) -> list[str]:
@@ -1072,36 +1054,6 @@ class PartyLeadershipMustExist(base.ValidReferenceRule):
     if persons is not None:
       all_person_ids = {person.attrib["objectId"] for person in persons}
     return all_person_ids
-
-
-class PersonsHaveValidGender(base.BaseRule):
-  """Ensure that all Person objects have a valid gender identification."""
-
-  _VALID_GENDERS = {
-      "male",
-      "m",
-      "man",
-      "female",
-      "f",
-      "woman",
-      "o",
-      "x",
-      "other",
-      "nonbinary",
-  }
-
-  def elements(self) -> list[str]:
-    return ["Gender"]
-
-  def check(self, element: etree._Element) -> None:
-    if (
-        element.text is not None
-        and element.text.lower() not in self._VALID_GENDERS
-    ):
-      raise loggers.ElectionError.from_message(
-          f"Person object has invalid gender value: {element.text}",
-          [element],
-      )
 
 
 class URIValidator(base.BaseRule):
@@ -1505,7 +1457,7 @@ class ValidPartyLeadershipDates(base.DateRule):
   """
 
   def elements(self) -> list[str]:
-    return ["PartyLeadership"]
+    return ["Leadership"]
 
   def check(self, element: etree._Element) -> None:
     self.reset_instance_vars()
@@ -1515,11 +1467,11 @@ class ValidPartyLeadershipDates(base.DateRule):
       raise loggers.ElectionError(self.error_log)
 
 
-class GpUnitsHaveInternationalizedName(base.BaseRule):
+class GpUnitsHaveInternationalizedName(base.SchemaRule):
   """GpUnits must have at least one non-empty InternationlizedName element."""
 
-  def elements(self):
-    return ["GpUnit"]
+  def elements(self) -> list[str]:
+    return ["GpUnit"] + list(self.get_all_subtypes("GpUnit"))
 
   def check(self, element: etree._Element) -> None:
     intl_names = element.findall("InternationalizedName")
@@ -1553,34 +1505,6 @@ class GpUnitsHaveInternationalizedName(base.BaseRule):
       raise loggers.ElectionError(error_log)
 
 
-class MissingFieldsError(base.MissingFieldRule):
-  """Check for missing fields for given entity types and field names.
-
-  Raise error for missing fields. To add a field, include the entity
-  and field in element_field_mapping.
-  """
-
-  def get_severity(self) -> int:
-    return 2
-
-  def element_field_mapping(self) -> dict[str, list[str]]:
-    return {
-        "Person": [
-            "FullName//Text",
-        ],
-        "Candidate": [
-            "PersonId",
-        ],
-        "Election": [
-            "StartDate",
-            "EndDate",
-        ],
-        "Party": [
-            "PartyScopeGpUnitIds",
-        ],
-    }
-
-
 class MissingFieldsWarning(base.MissingFieldRule):
   """Check for missing fields for given entity types and field names.
 
@@ -1596,21 +1520,11 @@ class MissingFieldsWarning(base.MissingFieldRule):
         "Candidate": [
             "PartyId",
         ],
+        "PartyContest": [
+            "NumberElected",
+            "TotalSeats",
+        ],
     }
-
-
-class MissingFieldsInfo(base.MissingFieldRule):
-  """Check for missing fields for given entity types and field names.
-
-  Raise info for missing fields. To add a field, include the entity
-  and field in element_field_mapping.
-  """
-
-  def get_severity(self) -> int:
-    return 0
-
-  def element_field_mapping(self) -> dict[str, list[str]]:
-    return {}
 
 
 class PartySpanMultipleCountries(base.BaseRule):
@@ -1786,11 +1700,11 @@ class MultipleInternationalizedTextWithSameLanguageCode(base.BaseRule):
         )
 
 
-class DeprecatedPartyLeadershipSchema(base.BaseRule):
+class DeprecatedPartyLeadershipSchema(base.SchemaRule):
   """Errors if the deprecated party leadership schema is used."""
 
-  def elements(self):
-    return ["Party"]
+  def elements(self) -> list[str]:
+    return ["Party"] + list(self.get_all_subtypes("Party"))
 
   def check(self, element: etree._Element) -> None:
     if len(rule_util.get_external_id_values(element, "party-leader-id")) or len(
@@ -1898,20 +1812,6 @@ class UnreferencedEntitiesBase(base.TreeRule, base.SchemaRule):
               " referenced by anything else in the feed.",
               [element],
           )
-
-
-class CoalitionParties(base.BaseRule):
-  """Coalitions should always define the Party IDs."""
-
-  def elements(self) -> list[str]:
-    return ["Coalition"]
-
-  def check(self, element: etree._Element) -> None:
-    party_id = element.find("PartyIds")
-    if party_id is None or not party_id.text or not party_id.text.strip():
-      raise loggers.ElectionError.from_message(
-          "Coalition must define PartyIDs", [element]
-      )
 
 
 class ValidatePartyCollection(base.BaseRule):
@@ -2211,12 +2111,10 @@ COMMON_RULES = (
     AllLanguages,
     BadCharactersInPersonFullName,
     CandidateImageInContactInformation,
-    CoalitionParties,
     DateOfBirthIsInPast,
     DeprecatedPartyLeadershipSchema,
     DiplomaticOfficesHaveCorrespondingGpUnitsSet,
     DuplicateGpUnits,
-    DuplicateID,
     DuplicatedGpUnitOcdId,
     DuplicatedPartyAbbreviation,
     DuplicatedPartyName,
@@ -2230,8 +2128,6 @@ COMMON_RULES = (
     GpUnitsHaveSingleRoot,
     IndependentPartyName,
     LanguageCode,
-    MissingFieldsError,
-    MissingFieldsInfo,
     MissingFieldsWarning,
     MissingOfficeSelectionMethod,
     MissingPartyAbbreviationTranslation,
@@ -2248,7 +2144,6 @@ COMMON_RULES = (
     PartyLeadershipMustExist,
     PartySpanMultipleCountries,
     PersonHasUniqueFullName,
-    PersonsHaveValidGender,
     PersonsMissingPartyData,
     Schema,
     URIValidator,

@@ -185,31 +185,35 @@ class EinMatchesFormatTest(absltest.TestCase):
 
   def setUp(self):
     super(EinMatchesFormatTest, self).setUp()
-    self.root_string = """
+    self.validator = committee_rules.EinMatchesFormat()
+
+  def test_valid_ein_id_succeeds(self):
+    test_string = """
       <Committee>
         <ExternalIdentifiers>
           <ExternalIdentifier>
-            <Type>{}</Type>
-            {}
-            <Value>{}</Value>
+            <Type>other</Type>
+            <OtherType>ein</OtherType>
+            <Value>12-3456789</Value>
           </ExternalIdentifier>
         </ExternalIdentifiers>
       </Committee>
     """
-    self.ein_string = "<OtherType>ein</OtherType>"
-    self.validator = committee_rules.EinMatchesFormat()
-
-  def test_valid_ein_id_succeeds(self):
-    test_string = self.root_string.format(
-        "other", self.ein_string, "12-3456789"
-    )
 
     self.validator.check(etree.fromstring(test_string))
 
   def test_invalid_ein_id_fails(self):
-    test_string = self.root_string.format(
-        "other", self.ein_string, "cand-2013-va-obama!"
-    )
+    test_string = """
+      <Committee>
+        <ExternalIdentifiers>
+          <ExternalIdentifier>
+            <Type>other</Type>
+            <OtherType>ein</OtherType>
+            <Value>cand-2013-va-obama!</Value>
+          </ExternalIdentifier>
+        </ExternalIdentifiers>
+      </Committee>
+    """
 
     with self.assertRaises(loggers.ElectionError) as context:
       self.validator.check(etree.fromstring(test_string))
@@ -222,7 +226,17 @@ class EinMatchesFormatTest(absltest.TestCase):
     )
 
   def test_empty_ein_id_fails(self):
-    test_string = self.root_string.format("other", self.ein_string, "   ")
+    test_string = """
+      <Committee>
+        <ExternalIdentifiers>
+          <ExternalIdentifier>
+            <Type>other</Type>
+            <OtherType>ein</OtherType>
+            <Value>   </Value>
+          </ExternalIdentifier>
+        </ExternalIdentifiers>
+      </Committee>
+    """
 
     with self.assertRaises(loggers.ElectionError) as context:
       self.validator.check(etree.fromstring(test_string))
@@ -244,67 +258,19 @@ class EinMatchesFormatTest(absltest.TestCase):
     self.validator.check(etree.fromstring(committee_string))
 
   def test_committee_without_ein_external_identifier_succeeds(self):
-    test_string = self.root_string.format(
-        "other", "<OtherType>fec-id</OtherType>", "not-an-ein"
-    )
-
-    self.validator.check(etree.fromstring(test_string))
-
-
-class AffiliationHasEitherPartyOrPersonTest(absltest.TestCase):
-
-  def setUp(self):
-    super(AffiliationHasEitherPartyOrPersonTest, self).setUp()
-    self.validator = committee_rules.AffiliationHasEitherPartyOrPerson()
-
-  def test_valid_affiliation_succeeds(self):
     test_string = """
-      <Affiliation>
-        <PersonId>per-123</PersonId>
-        <StartDate>2023-05-20</StartDate>
-        <EndDate>2023-05-30</EndDate>
-      </Affiliation>
+      <Committee>
+        <ExternalIdentifiers>
+          <ExternalIdentifier>
+            <Type>other</Type>
+            <OtherType>fec-id</OtherType>
+            <Value>not-an-ein</Value>
+          </ExternalIdentifier>
+        </ExternalIdentifiers>
+      </Committee>
     """
 
     self.validator.check(etree.fromstring(test_string))
-
-  def test_affiliation_with_party_and_person_fails(self):
-    test_string = """
-      <Affiliation>
-        <PartyId>par-123</PartyId>
-        <PersonId>per-123</PersonId>
-        <StartDate>2023-05-20</StartDate>
-        <EndDate>2023-05-30</EndDate>
-      </Affiliation>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(test_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Affiliation must have one of: PartyId, PersonId. Cannot include both.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].tag, "Affiliation"
-    )
-
-  def test_empty_affiliation_fails(self):
-    test_string = """
-      <Affiliation>
-        <StartDate>2023-05-20</StartDate>
-        <EndDate>2023-05-30</EndDate>
-      </Affiliation>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(test_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Affiliation must have one of: PartyId, PersonId. Cannot include both.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].tag, "Affiliation"
-    )
 
 
 if __name__ == "__main__":
