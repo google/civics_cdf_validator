@@ -3050,6 +3050,12 @@ class VoteCountValidSeatsDeltaTypesTest(parameterized.TestCase):
 
     self.validator.check(etree.fromstring(ballot_selection))
 
+  def test_election_rules_include_vote_count_valid_seats_delta_types(self):
+    self.assertIn(
+        election_rules.VoteCountValidSeatsDeltaTypes,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class VoteCountsNotNegativeTest(parameterized.TestCase):
 
@@ -3187,6 +3193,11 @@ class OfficeHasjurisdictionSameAsElectoralDistrictTest(absltest.TestCase):
         election_rules.OfficeHasjurisdictionSameAsElectoralDistrict()
     )
 
+  def test_elements_returns_office(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Office"])
+
   def test_valid_jurisdiction_and_electoral_district_succeeds(self):
     test_string = """
           <Office objectId="off2">
@@ -3284,6 +3295,12 @@ class OfficeHasjurisdictionSameAsElectoralDistrictTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_election_rules_include_office_jurisdiction_same_as_district(self):
+    self.assertIn(
+        election_rules.OfficeHasjurisdictionSameAsElectoralDistrict,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ContestHasValidContestStageTest(absltest.TestCase):
 
@@ -3339,6 +3356,12 @@ class ContestHasValidContestStageTest(absltest.TestCase):
     )
     self.assertEqual(
         context.exception.log_entry[0].elements[0].get("objectId"), "con-2"
+    )
+
+  def test_election_rules_include_contest_has_valid_contest_stage(self):
+    self.assertIn(
+        election_rules.ContestHasValidContestStage,
+        election_rules.ELECTION_RULES,
     )
 
 
@@ -3399,6 +3422,12 @@ class ElectionStartDatesTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_election_rules_include_election_start_dates(self):
+    self.assertIn(
+        election_rules.ElectionStartDates,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ElectionEndDatesInThePastTest(absltest.TestCase):
 
@@ -3406,6 +3435,11 @@ class ElectionEndDatesInThePastTest(absltest.TestCase):
     super(ElectionEndDatesInThePastTest, self).setUp()
     self.validator = election_rules.ElectionEndDatesInThePast()
     self.today = datetime.datetime.now(datetime.timezone.utc).date()
+
+  def test_elements_returns_election(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Election"])
 
   @freezegun.freeze_time("2022-01-01")
   def test_subsequent_contest_id_is_not_present_end_date_not_in_past_succeeds(
@@ -3547,6 +3581,12 @@ class ElectionEndDatesInThePastTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_election_rules_include_election_end_dates_in_the_past(self):
+    self.assertIn(
+        election_rules.ElectionEndDatesInThePast,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ElectionEndDatesOccurAfterStartDatesTest(absltest.TestCase):
 
@@ -3610,12 +3650,23 @@ class ElectionEndDatesOccurAfterStartDatesTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_election_rules_include_election_end_dates_after_start_dates(self):
+    self.assertIn(
+        election_rules.ElectionEndDatesOccurAfterStartDates,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ElectionDatesSpanContestDatesTest(absltest.TestCase):
 
   def setUp(self):
     super(ElectionDatesSpanContestDatesTest, self).setUp()
     self.validator = election_rules.ElectionDatesSpanContestDates()
+
+  def test_elements_returns_election_report(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ElectionReport"])
 
   def test_multiple_contests_outside_election_dates_reports_every_contest(self):
     election_report_string = """
@@ -3901,8 +3952,23 @@ class ElectionDatesSpanContestDatesTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_election_rules_include_election_dates_span_contest_dates(self):
+    self.assertIn(
+        election_rules.ElectionDatesSpanContestDates,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ElectionTypesTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = election_rules.ElectionTypesAreCompatible()
+
+  def test_elements_returns_election(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Election"])
 
   def test_election_types_incompatible_primary_fails(self):
     election_string = """
@@ -3913,9 +3979,7 @@ class ElectionTypesTest(absltest.TestCase):
       """
 
     with self.assertRaises(loggers.ElectionError) as context:
-      election_rules.ElectionTypesAreCompatible().check(
-          etree.fromstring(election_string)
-      )
+      self.validator.check(etree.fromstring(election_string))
     self.assertIn(
         "Election element has incompatible election-type values.",
         context.exception.log_entry[0].message,
@@ -3932,9 +3996,7 @@ class ElectionTypesTest(absltest.TestCase):
       """
 
     with self.assertRaises(loggers.ElectionError) as context:
-      election_rules.ElectionTypesAreCompatible().check(
-          etree.fromstring(election_string)
-      )
+      self.validator.check(etree.fromstring(election_string))
     self.assertIn(
         "Election element has incompatible election-type values.",
         context.exception.log_entry[0].message,
@@ -3951,9 +4013,7 @@ class ElectionTypesTest(absltest.TestCase):
       """
 
     with self.assertRaises(loggers.ElectionError) as context:
-      election_rules.ElectionTypesAreCompatible().check(
-          etree.fromstring(election_string)
-      )
+      self.validator.check(etree.fromstring(election_string))
     self.assertIn(
         "Election element has incompatible election-type values.",
         context.exception.log_entry[0].message,
@@ -3967,8 +4027,12 @@ class ElectionTypesTest(absltest.TestCase):
       </Election>
       """
 
-    election_rules.ElectionTypesAreCompatible().check(
-        etree.fromstring(election_string)
+    self.validator.check(etree.fromstring(election_string))
+
+  def test_election_rules_include_election_types_are_compatible(self):
+    self.assertIn(
+        election_rules.ElectionTypesAreCompatible,
+        election_rules.ELECTION_RULES,
     )
 
 
@@ -3979,6 +4043,11 @@ class ElectionTypesAndCandidateContestTypesAreCompatibleTest(absltest.TestCase):
     self.validator = (
         election_rules.ElectionTypesAndCandidateContestTypesAreCompatible()
     )
+
+  def test_elements_returns_election(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Election"])
 
   def test_election_includes_contest_with_no_types_succeeds(self):
     election_report_string = """
@@ -4152,6 +4221,12 @@ class ElectionTypesAndCandidateContestTypesAreCompatibleTest(absltest.TestCase):
 
     self.validator.check(election)
 
+  def test_election_rules_include_election_and_contest_types_compatible(self):
+    self.assertIn(
+        election_rules.ElectionTypesAndCandidateContestTypesAreCompatible,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class DateStatusTest(absltest.TestCase):
 
@@ -4266,12 +4341,23 @@ class DateStatusTest(absltest.TestCase):
         context.exception.log_entry[0].message,
     )
 
+  def test_election_rules_include_date_status_matches(self):
+    self.assertIn(
+        election_rules.DateStatusMatches,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ValidateInfoUriAnnotationTest(absltest.TestCase):
 
   def setUp(self):
     super(ValidateInfoUriAnnotationTest, self).setUp()
     self.validator = election_rules.ValidateInfoUriAnnotation()
+
+  def test_elements_returns_info_uri(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["InfoUri"])
 
   def test_make_sure_valid_info_uri_succeeds(self):
     contest_string = """
@@ -4295,12 +4381,23 @@ class ValidateInfoUriAnnotationTest(absltest.TestCase):
         context.exception.log_entry[0].message, "logo is an invalid annotation."
     )
 
+  def test_election_rules_include_validate_info_uri_annotation(self):
+    self.assertIn(
+        election_rules.ValidateInfoUriAnnotation,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class FullTextMaxLengthTest(absltest.TestCase):
 
   def setUp(self):
     super(FullTextMaxLengthTest, self).setUp()
     self.validator = election_rules.FullTextMaxLength()
+
+  def test_elements_returns_full_text(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["FullText"])
 
   def test_full_text_is_below_limit_succeeds(self):
     contest_string = """
@@ -4370,6 +4467,12 @@ class FullTextMaxLengthTest(absltest.TestCase):
         " link to the full text via InfoUri with Annotation 'fulltext'.",
     )
     self.assertEqual(context.exception.log_entry[0].elements, [element])
+
+  def test_election_rules_include_full_text_max_length(self):
+    self.assertIn(
+        election_rules.FullTextMaxLength,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class FullTextOrBallotTextTest(absltest.TestCase):
@@ -4530,6 +4633,12 @@ class FullTextOrBallotTextTest(absltest.TestCase):
         " supplementary text and not text on the ballot itself.",
     )
 
+  def test_election_rules_include_full_text_or_ballot_text(self):
+    self.assertIn(
+        election_rules.FullTextOrBallotText,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class BallotTitleTest(absltest.TestCase):
 
@@ -4681,6 +4790,12 @@ class BallotTitleTest(absltest.TestCase):
         context.exception.log_entry[0].message,
         "Language: en. BallotText is missing or shorter than  Please confirm"
         " that the ballot text/question is not in BallotTitle.",
+    )
+
+  def test_election_rules_include_ballot_title(self):
+    self.assertIn(
+        election_rules.BallotTitle,
+        election_rules.ELECTION_RULES,
     )
 
 
