@@ -3139,6 +3139,15 @@ class URIValidatorTest(absltest.TestCase):
 
 class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
 
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.UniqueURIPerAnnotationCategory()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
+
   # _extract_uris_by_category_type
   def test_a_dict_with_empty_paths_for_each_annotation_platform_and_value_succeeds(
       self,
@@ -3192,9 +3201,8 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
             "www.wikipedia.com/dundermifflin": [wiki_one, wiki_two],
         },
     }
-    validator = common_rules.UniqueURIPerAnnotationCategory()
 
-    actual_mapping = validator._extract_uris_by_category(uri_elements)
+    actual_mapping = self.validator._extract_uris_by_category(uri_elements)
 
     self.assertEqual(actual_mapping, expected_mapping)
 
@@ -3209,9 +3217,8 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
             "www.facebook.com/dwight_shrute": [uri_two, uri_three],
         },
     }
-    validator = common_rules.UniqueURIPerAnnotationCategory()
 
-    actual_mapping = validator._extract_uris_by_category(uri_elements)
+    actual_mapping = self.validator._extract_uris_by_category(uri_elements)
 
     self.assertEqual(actual_mapping, expected_mapping)
 
@@ -3233,10 +3240,9 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
         </PersonCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(election_feed)
-    validator = common_rules.UniqueURIPerAnnotationCategory(election_tree)
+    self.validator.election_tree = etree.fromstring(election_feed)
 
-    validator.check()
+    self.validator.check()
 
   def test_duplicate_uris_of_different_annotations_are_valid_succeeds(self):
     # party-facebook and wikipedia are different annotation types
@@ -3252,10 +3258,9 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(election_feed)
-    validator = common_rules.UniqueURIPerAnnotationCategory(election_tree)
+    self.validator.election_tree = etree.fromstring(election_feed)
 
-    validator.check()
+    self.validator.check()
 
   def test_there_are_duplicates_within_category_warns(self):
     election_feed = """
@@ -3286,11 +3291,10 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
         </PartyCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(election_feed)
-    validator = common_rules.UniqueURIPerAnnotationCategory(election_tree)
+    self.validator.election_tree = etree.fromstring(election_feed)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         (
@@ -3317,10 +3321,9 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(election_feed)
-    validator = common_rules.UniqueURIPerAnnotationCategory(election_tree)
+    self.validator.election_tree = etree.fromstring(election_feed)
 
-    validator.check()
+    self.validator.check()
 
   def test_exactly_two_uris_with_same_annotation_and_value_warns(self):
     election_feed = """
@@ -3339,11 +3342,10 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
         </PersonCollection>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(election_feed)
-    validator = common_rules.UniqueURIPerAnnotationCategory(election_tree)
+    self.validator.election_tree = etree.fromstring(election_feed)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "The Uris contain the annotation type 'facebook' with the same value"
@@ -3351,12 +3353,23 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
     )
     self.assertLen(context.exception.log_entry[0].elements, 2)
 
+  def test_common_rules_include_unique_uri_per_annotation_category(self):
+    self.assertIn(
+        common_rules.UniqueURIPerAnnotationCategory,
+        common_rules.COMMON_RULES,
+    )
+
 
 class ValidYoutubeURLTest(absltest.TestCase):
 
   def setUp(self):
     super(ValidYoutubeURLTest, self).setUp()
     self.validator = common_rules.ValidYoutubeURL()
+
+  def test_elements_returns_uri(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Uri"])
 
   def test_yt_channel_url_succeeds(self):
     root_string = """
@@ -3431,12 +3444,23 @@ class ValidYoutubeURLTest(absltest.TestCase):
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
 
+  def test_common_rules_include_valid_youtube_url(self):
+    self.assertIn(
+        common_rules.ValidYoutubeURL,
+        common_rules.COMMON_RULES,
+    )
+
 
 class ValidTikTokURLTest(parameterized.TestCase):
 
   def setUp(self):
     super(ValidTikTokURLTest, self).setUp()
     self.validator = common_rules.ValidTiktokURL()
+
+  def test_elements_returns_uri(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Uri"])
 
   def test_valid_tiktok_url_succeeds(self):
     root_string = """
@@ -3470,6 +3494,12 @@ class ValidTikTokURLTest(parameterized.TestCase):
         f"'{url}' is not an expected value for a tiktok account.",
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
+
+  def test_common_rules_include_valid_tiktok_url(self):
+    self.assertIn(
+        common_rules.ValidTiktokURL,
+        common_rules.COMMON_RULES,
+    )
 
 
 class ValidURIAnnotationTest(absltest.TestCase):
@@ -3789,12 +3819,23 @@ class ValidURIAnnotationTest(absltest.TestCase):
         " b'https://www.facebook.com/fake'.",
     )
 
+  def test_common_rules_include_valid_uri_annotation(self):
+    self.assertIn(
+        common_rules.ValidURIAnnotation,
+        common_rules.COMMON_RULES,
+    )
+
 
 class CandidateImageInContactInformationTest(absltest.TestCase):
 
   def setUp(self):
     super(CandidateImageInContactInformationTest, self).setUp()
     self.validator = common_rules.CandidateImageInContactInformation()
+
+  def test_elements_returns_contact_information(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ContactInformation"])
 
   def test_valid_contact_information_without_candidate_image_succeeds(self):
     root_string = """
@@ -3845,12 +3886,23 @@ class CandidateImageInContactInformationTest(absltest.TestCase):
     )
     self.assertLen(context.exception.log_entry[0].elements, 2)
 
+  def test_common_rules_include_candidate_image_in_contact_information(self):
+    self.assertIn(
+        common_rules.CandidateImageInContactInformation,
+        common_rules.COMMON_RULES,
+    )
+
 
 class OnlyOneCandidateImagePerPersonTest(absltest.TestCase):
 
   def setUp(self):
     super(OnlyOneCandidateImagePerPersonTest, self).setUp()
     self.validator = common_rules.OnlyOneCandidateImagePerPerson()
+
+  def test_elements_returns_person(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Person"])
 
   def test_valid_person_one_candidate_image_succeeds(self):
     root_string = """
@@ -3878,8 +3930,23 @@ class OnlyOneCandidateImagePerPersonTest(absltest.TestCase):
         " Must have at most one.",
     )
 
+  def test_common_rules_include_only_one_candidate_image_per_person(self):
+    self.assertIn(
+        common_rules.OnlyOneCandidateImagePerPerson,
+        common_rules.COMMON_RULES,
+    )
+
 
 class UniqueCandidateImageUrisTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.UniqueCandidateImageUris()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_valid_unique_candidate_image_uris_succeeds(self):
     root_string = """
@@ -3894,10 +3961,11 @@ class UniqueCandidateImageUrisTest(absltest.TestCase):
         </PersonCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.UniqueCandidateImageUris(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    validator.check()
+    self.validator.check()
 
   def test_invalid_duplicate_candidate_image_uris_fails(self):
     root_string = """
@@ -3912,11 +3980,12 @@ class UniqueCandidateImageUrisTest(absltest.TestCase):
         </PersonCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.UniqueCandidateImageUris(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Candidate image URI 'https://fake.com/1.jpg' is shared by multiple"
@@ -3936,10 +4005,11 @@ class UniqueCandidateImageUrisTest(absltest.TestCase):
         </PersonCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.UniqueCandidateImageUris(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    validator.check()
+    self.validator.check()
 
   def test_empty_image_uri_succeeds(self):
     root_string = """
@@ -3954,10 +4024,11 @@ class UniqueCandidateImageUrisTest(absltest.TestCase):
         </PersonCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.UniqueCandidateImageUris(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    validator.check()
+    self.validator.check()
 
   def test_whitespace_image_uri_succeeds(self):
     root_string = """
@@ -3972,17 +4043,19 @@ class UniqueCandidateImageUrisTest(absltest.TestCase):
         </PersonCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.UniqueCandidateImageUris(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    validator.check()
+    self.validator.check()
 
   def test_election_report_with_no_person_collection_is_valid_succeeds(self):
     root_string = "<ElectionReport></ElectionReport>"
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.UniqueCandidateImageUris(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    validator.check()
+    self.validator.check()
 
   def test_election_report_with_empty_person_collection_is_valid_succeeds(self):
     root_string = """
@@ -3991,16 +4064,22 @@ class UniqueCandidateImageUrisTest(absltest.TestCase):
         </PersonCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.UniqueCandidateImageUris(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    validator.check()
+    self.validator.check()
 
   def test_election_tree_without_root_succeeds(self):
-    election_tree = etree.ElementTree()
-    validator = common_rules.UniqueCandidateImageUris(election_tree)
+    self.validator.election_tree = etree.ElementTree()
 
-    validator.check()
+    self.validator.check()
+
+  def test_common_rules_include_unique_candidate_image_uris(self):
+    self.assertIn(
+        common_rules.UniqueCandidateImageUris,
+        common_rules.COMMON_RULES,
+    )
 
 
 class OfficesHaveJurisdictionIDTest(absltest.TestCase):
@@ -4223,6 +4302,15 @@ class OfficesHaveJurisdictionIDTest(absltest.TestCase):
 
 class ValidJurisdictionIDTest(absltest.TestCase):
 
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.ValidJurisdictionID()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
+
   # _gather_reference_values tests
   def test_a_set_of_jurisdiction_ids_from_given_tree_additional_data_succeeds(
       self,
@@ -4242,9 +4330,10 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.ValidJurisdictionID(election_tree)
-    reference_values = validator._gather_reference_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    reference_values = self.validator._gather_reference_values()
 
     self.assertEqual(reference_values, {"ru-gpu1", "ru-gpu2"})
 
@@ -4269,9 +4358,10 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.ValidJurisdictionID(election_tree)
-    reference_values = validator._gather_reference_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    reference_values = self.validator._gather_reference_values()
 
     self.assertEqual(reference_values, {"ru-gpu2", "ru-gpu3"})
 
@@ -4293,9 +4383,10 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.ValidJurisdictionID(election_tree)
-    reference_values = validator._gather_reference_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    reference_values = self.validator._gather_reference_values()
 
     self.assertEqual(reference_values, {"ru-gpu2"})
 
@@ -4320,9 +4411,10 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.ValidJurisdictionID(election_tree)
-    reference_values = validator._gather_reference_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    reference_values = self.validator._gather_reference_values()
 
     self.assertEqual(reference_values, {"ru-gpu2"})
 
@@ -4344,9 +4436,10 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.ValidJurisdictionID(election_tree)
-    reference_values = validator._gather_reference_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    reference_values = self.validator._gather_reference_values()
 
     self.assertEqual(reference_values, {"ru-gpu2"})
 
@@ -4365,9 +4458,10 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.ValidJurisdictionID(election_tree)
-    reference_values = validator._gather_reference_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    reference_values = self.validator._gather_reference_values()
 
     self.assertEqual(reference_values, {"ru-gpu2"})
 
@@ -4382,9 +4476,10 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </GpUnitCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.ValidJurisdictionID(election_tree)
-    reference_values = validator._gather_defined_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    reference_values = self.validator._gather_defined_values()
 
     self.assertEqual(reference_values, {"ru-gpu1", "ru-gpu2", "ru-gpu3"})
 
@@ -4412,9 +4507,11 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    common_rules.ValidJurisdictionID(election_tree).check()
+    self.validator.check()
 
   def test_raises_an_election_error_if_jurisdiction_id_is_not_a_gp_unit_id_fails(
       self,
@@ -4431,11 +4528,19 @@ class ValidJurisdictionIDTest(absltest.TestCase):
         </OfficeCollection>
       </ElectionReport>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      common_rules.ValidJurisdictionID(election_tree).check()
+      self.validator.check()
     self.assertIn("ru-gpu99", context.exception.log_entry[0].message)
+
+  def test_common_rules_include_valid_jurisdiction_id(self):
+    self.assertIn(
+        common_rules.ValidJurisdictionID,
+        common_rules.COMMON_RULES,
+    )
 
 
 class OfficesHaveValidOfficeLevelTest(absltest.TestCase):
