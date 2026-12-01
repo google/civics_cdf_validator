@@ -4698,6 +4698,11 @@ class OfficesHaveValidOfficeRoleTest(absltest.TestCase):
     super(OfficesHaveValidOfficeRoleTest, self).setUp()
     self.validator = common_rules.OfficesHaveValidOfficeRole()
 
+  def test_elements_returns_office(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Office"])
+
   def test_office_has_valid_office_role_succeeds(self):
     test_string = """
           <Office objectId="off1">
@@ -4900,12 +4905,23 @@ class OfficesHaveValidOfficeRoleTest(absltest.TestCase):
         context.exception.log_entry[0].elements[0].get("objectId"), "off1"
     )
 
+  def test_common_rules_include_offices_have_valid_office_role(self):
+    self.assertIn(
+        common_rules.OfficesHaveValidOfficeRole,
+        common_rules.COMMON_RULES,
+    )
+
 
 class DiplomaticOfficesHaveCorrespondingGpUnitsSetTest(absltest.TestCase):
 
   def setUp(self):
     super(DiplomaticOfficesHaveCorrespondingGpUnitsSetTest, self).setUp()
     self.validator = common_rules.DiplomaticOfficesHaveCorrespondingGpUnitsSet()
+
+  def test_elements_returns_office(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Office"])
 
   def test_diplomat_office_with_sending_state_succeeds(self):
     test_string = """
@@ -4995,12 +5011,23 @@ class DiplomaticOfficesHaveCorrespondingGpUnitsSetTest(absltest.TestCase):
         "off-fake-1",
     )
 
+  def test_common_rules_include_diplomatic_offices_have_gp_units(self):
+    self.assertIn(
+        common_rules.DiplomaticOfficesHaveCorrespondingGpUnitsSet,
+        common_rules.COMMON_RULES,
+    )
+
 
 class GpUnitsCyclesRefsValidationTest(absltest.TestCase):
 
   def setUp(self):
     super(GpUnitsCyclesRefsValidationTest, self).setUp()
     self.validator = common_rules.GpUnitsCyclesRefsValidation()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_cycle_and_missing_node_point_at_gp_units(self):
     root_string = """
@@ -5142,6 +5169,12 @@ class GpUnitsCyclesRefsValidationTest(absltest.TestCase):
 
     self.validator.check()
 
+  def test_common_rules_include_gp_units_cycles_refs_validation(self):
+    self.assertIn(
+        common_rules.GpUnitsCyclesRefsValidation,
+        common_rules.COMMON_RULES,
+    )
+
 
 class ValidPartyLeadershipDatesTest(absltest.TestCase):
 
@@ -5231,6 +5264,12 @@ class ValidPartyLeadershipDatesTest(absltest.TestCase):
       self.validator.check(invalid_party_leadership)
 
     self.validator.check(valid_party_leadership)
+
+  def test_common_rules_include_valid_party_leadership_dates(self):
+    self.assertIn(
+        common_rules.ValidPartyLeadershipDates,
+        common_rules.COMMON_RULES,
+    )
 
 
 class GpUnitsHaveInternationalizedNameTest(absltest.TestCase):
@@ -5385,6 +5424,12 @@ class GpUnitsHaveInternationalizedNameTest(absltest.TestCase):
         context.exception.log_entry[0].elements[0].get("objectId"), "ru0002"
     )
 
+  def test_common_rules_include_gp_units_have_internationalized_name(self):
+    self.assertIn(
+        common_rules.GpUnitsHaveInternationalizedName,
+        common_rules.COMMON_RULES,
+    )
+
 
 class MissingFieldsWarningTest(absltest.TestCase):
 
@@ -5392,6 +5437,11 @@ class MissingFieldsWarningTest(absltest.TestCase):
     super(MissingFieldsWarningTest, self).setUp()
     self.validator = common_rules.MissingFieldsWarning()
     self.validator.setup()
+
+  def test_elements_returns_candidate_and_party_contest(self):
+    elements = self.validator.elements()
+
+    self.assertCountEqual(elements, ["Candidate", "PartyContest"])
 
   def test_sets_severity_level_to_succeeds(self):
     self.assertEqual(self.validator.get_severity(), 1)
@@ -5456,12 +5506,25 @@ class MissingFieldsWarningTest(absltest.TestCase):
     self.assertEqual(context.exception.log_entry[0].elements, [contest])
     self.assertEqual(context.exception.log_entry[1].elements, [contest])
 
+  def test_common_rules_include_missing_fields_warning(self):
+    self.assertIn(
+        common_rules.MissingFieldsWarning,
+        common_rules.COMMON_RULES,
+    )
+
 
 class PartySpanMultipleCountriesTest(absltest.TestCase):
 
   def setUp(self):
     super(PartySpanMultipleCountriesTest, self).setUp()
-    self.validator = common_rules.DuplicateGpUnits()
+    self.validator = common_rules.PartySpanMultipleCountries(
+        etree.fromstring("<ElectionReport/>")
+    )
+
+  def test_elements_returns_party_scope_gp_unit_ids(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["PartyScopeGpUnitIds"])
 
   def test_gp_unit_list_succeeds(self):
     election_string = """
@@ -5780,6 +5843,12 @@ class PartySpanMultipleCountriesTest(absltest.TestCase):
 
     self.assertEqual(validator.existing_gpunits, {})
 
+  def test_common_rules_include_party_span_multiple_countries(self):
+    self.assertIn(
+        common_rules.PartySpanMultipleCountries,
+        common_rules.COMMON_RULES,
+    )
+
 
 class NonExecutiveOfficeShouldHaveGovernmentBodyTest(absltest.TestCase):
 
@@ -5961,6 +6030,12 @@ class NonExecutiveOfficeShouldHaveGovernmentBodyTest(absltest.TestCase):
 
     validator.check(election_tree.find("OfficeCollection/Office"))
 
+  def test_common_rules_include_non_exec_office_should_have_gov_body(self):
+    self.assertIn(
+        common_rules.NonExecutiveOfficeShouldHaveGovernmentBody,
+        common_rules.COMMON_RULES,
+    )
+
 
 class ExecutiveOfficeShouldNotHaveGovernmentBodyTest(absltest.TestCase):
 
@@ -5984,6 +6059,11 @@ class ExecutiveOfficeShouldNotHaveGovernmentBodyTest(absltest.TestCase):
     self.post_office_split_validator = (
         common_rules.ExecutiveOfficeShouldNotHaveGovernmentBody(element_tree)
     )
+
+  def test_elements_returns_office(self):
+    elements = self.gov_validator.elements()
+
+    self.assertEqual(elements, ["Office"])
 
   def test_executive_office_with_government_body_ids_fails(self):
     for office_role in common_rules._EXECUTIVE_OFFICE_ROLES:
@@ -6059,12 +6139,23 @@ class ExecutiveOfficeShouldNotHaveGovernmentBodyTest(absltest.TestCase):
 
     self.post_office_split_validator.check(etree.fromstring(office_string))
 
+  def test_common_rules_include_exec_office_should_not_have_gov_body(self):
+    self.assertIn(
+        common_rules.ExecutiveOfficeShouldNotHaveGovernmentBody,
+        common_rules.COMMON_RULES,
+    )
+
 
 class OfficeSelectionMethodTest(absltest.TestCase):
 
   def setUp(self):
     super(OfficeSelectionMethodTest, self).setUp()
     self.validator = common_rules.MissingOfficeSelectionMethod()
+
+  def test_elements_returns_office(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Office"])
 
   def test_valid_selection_method_succeeds(self):
     office_string = """
@@ -6088,6 +6179,12 @@ class OfficeSelectionMethodTest(absltest.TestCase):
         "Office element is missing its SelectionMethod.",
     )
 
+  def test_common_rules_include_missing_office_selection_method(self):
+    self.assertIn(
+        common_rules.MissingOfficeSelectionMethod,
+        common_rules.COMMON_RULES,
+    )
+
 
 class AllInternationalizedTextHaveEnVersionTest(absltest.TestCase):
 
@@ -6096,6 +6193,22 @@ class AllInternationalizedTextHaveEnVersionTest(absltest.TestCase):
     self.validator = common_rules.AllInternationalizedTextHaveEnVersion(
         schema_tree=_TEST_SCHEMA_TREE
     )
+
+  def test_elements_returns_internationalized_text_elements(self):
+    schema_tree = etree.fromstring(b"""
+      <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+        <xs:element name="BallotName" type="InternationalizedText"/>
+        <xs:element name="Name" type="InternationalizedText"/>
+        <xs:element name="Label" type="xs:string"/>
+      </xs:schema>
+    """)
+    validator = common_rules.AllInternationalizedTextHaveEnVersion(
+        schema_tree=schema_tree
+    )
+
+    elements = validator.elements()
+
+    self.assertCountEqual(elements, ["BallotName", "Name"])
 
   def test_internationalized_text_without_en_version_raises_info(self):
     election_string = """
@@ -6127,6 +6240,12 @@ class AllInternationalizedTextHaveEnVersionTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(election_string))
 
+  def test_common_rules_include_internationalized_text_have_en_version(self):
+    self.assertIn(
+        common_rules.AllInternationalizedTextHaveEnVersion,
+        common_rules.COMMON_RULES,
+    )
+
 
 class MultipleInternationalizedTextWithSameLanguageCodeTest(
     parameterized.TestCase
@@ -6136,6 +6255,35 @@ class MultipleInternationalizedTextWithSameLanguageCodeTest(
     super(MultipleInternationalizedTextWithSameLanguageCodeTest, self).setUp()
     self.validator = (
         common_rules.MultipleInternationalizedTextWithSameLanguageCode()
+    )
+
+  def test_elements_returns_elements_with_one_text_per_language(self):
+    elements = self.validator.elements()
+
+    self.assertCountEqual(
+        elements,
+        [
+            "BallotName",
+            "BallotSubTitle",
+            "BallotText",
+            "BallotTitle",
+            "ConStatement",
+            "Directions",
+            "DisplayName",
+            "EffectOfAbstain",
+            "FullName",
+            "FullText",
+            "InternationalizedAbbreviation",
+            "InternationalizedName",
+            "Name",
+            "PartyLabel",
+            "PassageThreshold",
+            "ProStatement",
+            "Profession",
+            "Selection",
+            "SummaryText",
+            "Title",
+        ],
     )
 
   @parameterized.parameters(
@@ -6182,6 +6330,12 @@ class MultipleInternationalizedTextWithSameLanguageCodeTest(
     """
 
     self.validator.check(etree.fromstring(election_string))
+
+  def test_common_rules_include_multiple_texts_with_same_language_code(self):
+    self.assertIn(
+        common_rules.MultipleInternationalizedTextWithSameLanguageCode,
+        common_rules.COMMON_RULES,
+    )
 
 
 class DeprecatedPartyLeadershipSchemaTest(absltest.TestCase):
@@ -6251,12 +6405,23 @@ class DeprecatedPartyLeadershipSchemaTest(absltest.TestCase):
         " Please use the PartyLeadership element instead.",
     )
 
+  def test_common_rules_include_deprecated_party_leadership_schema(self):
+    self.assertIn(
+        common_rules.DeprecatedPartyLeadershipSchema,
+        common_rules.COMMON_RULES,
+    )
+
 
 class DuplicatedPartyAbbreviationTest(absltest.TestCase):
 
   def setUp(self):
     super(DuplicatedPartyAbbreviationTest, self).setUp()
     self.validator = common_rules.DuplicatedPartyAbbreviation()
+
+  def test_elements_returns_party_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["PartyCollection"])
 
   def test_party_collection_without_party_raises_info(self):
     root_string = """
@@ -6365,12 +6530,23 @@ class DuplicatedPartyAbbreviationTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_common_rules_include_duplicated_party_abbreviation(self):
+    self.assertIn(
+        common_rules.DuplicatedPartyAbbreviation,
+        common_rules.COMMON_RULES,
+    )
+
 
 class DuplicatedPartyNameTest(absltest.TestCase):
 
   def setUp(self):
     super(DuplicatedPartyNameTest, self).setUp()
     self.validator = common_rules.DuplicatedPartyName()
+
+  def test_elements_returns_party_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["PartyCollection"])
 
   def test_party_collection_without_party_raises_info(self):
     root_string = """
@@ -6494,12 +6670,23 @@ class DuplicatedPartyNameTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_common_rules_include_duplicated_party_name(self):
+    self.assertIn(
+        common_rules.DuplicatedPartyName,
+        common_rules.COMMON_RULES,
+    )
+
 
 class MissingPartyAbbreviationTranslationTest(absltest.TestCase):
 
   def setUp(self):
     super(MissingPartyAbbreviationTranslationTest, self).setUp()
     self.validator = common_rules.MissingPartyAbbreviationTranslation()
+
+  def test_elements_returns_party_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["PartyCollection"])
 
   def test_party_collection_without_party_raises_info(self):
     root_string = """
@@ -6641,12 +6828,23 @@ class MissingPartyAbbreviationTranslationTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_common_rules_include_missing_party_abbreviation_translation(self):
+    self.assertIn(
+        common_rules.MissingPartyAbbreviationTranslation,
+        common_rules.COMMON_RULES,
+    )
+
 
 class MissingPartyNameTranslationTest(absltest.TestCase):
 
   def setUp(self):
     super(MissingPartyNameTranslationTest, self).setUp()
     self.validator = common_rules.MissingPartyNameTranslation()
+
+  def test_elements_returns_party_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["PartyCollection"])
 
   def test_party_collection_without_party_raises_info(self):
     root_string = """
@@ -6782,6 +6980,12 @@ class MissingPartyNameTranslationTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_common_rules_include_missing_party_name_translation(self):
+    self.assertIn(
+        common_rules.MissingPartyNameTranslation,
+        common_rules.COMMON_RULES,
+    )
+
 
 class DateOfBirthIsInPastTest(absltest.TestCase):
 
@@ -6840,12 +7044,23 @@ class DateOfBirthIsInPastTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_common_rules_include_date_of_birth_is_in_past(self):
+    self.assertIn(
+        common_rules.DateOfBirthIsInPast,
+        common_rules.COMMON_RULES,
+    )
+
 
 class GpUnitsHaveSingleRootTest(absltest.TestCase):
 
   def setUp(self):
     super(GpUnitsHaveSingleRootTest, self).setUp()
     self.validator = common_rules.GpUnitsHaveSingleRoot()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_no_root_points_at_gp_unit_collection(self):
     root_string = """
@@ -7108,6 +7323,12 @@ class GpUnitsHaveSingleRootTest(absltest.TestCase):
 
     self.validator.check()
 
+  def test_common_rules_include_gp_units_have_single_root(self):
+    self.assertIn(
+        common_rules.GpUnitsHaveSingleRoot,
+        common_rules.COMMON_RULES,
+    )
+
 
 class UnreferencedEntitiesBaseTest(absltest.TestCase):
 
@@ -7116,6 +7337,18 @@ class UnreferencedEntitiesBaseTest(absltest.TestCase):
       <xs:element minOccurs="0" name="PersonId" type="xs:IDREF" />
     </xs:schema>
   """)
+
+  def test_elements_returns_tree(self):
+    validator = common_rules.UnreferencedEntitiesBase(
+        etree.fromstring("<ElectionReport/>"),
+        self._schema_tree,
+        top_level_entity_types=[],
+        warned_entity_types=[],
+    )
+
+    elements = validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_entity_referenced_by_idref_with_empty_elements_in_feed_succeeds(
       self,
