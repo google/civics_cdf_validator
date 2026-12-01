@@ -4801,6 +4801,15 @@ class BallotTitleTest(absltest.TestCase):
 
 class ImproperCandidateContestTest(absltest.TestCase):
 
+  def setUp(self):
+    super().setUp()
+    self.validator = election_rules.ImproperCandidateContest()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
+
   # _gather_contest_candidates test
   def test_list_of_candidate_ids_in_given_contest_succeeds(self):
     contest = """
@@ -4814,9 +4823,8 @@ class ImproperCandidateContestTest(absltest.TestCase):
       </Contest>
     """
     contest_elem = etree.fromstring(contest)
-    validator = election_rules.ImproperCandidateContest()
     expected_ids = ["can123", "can987", "can456"]
-    actual_ids = validator._gather_contest_candidates(contest_elem)
+    actual_ids = self.validator._gather_contest_candidates(contest_elem)
 
     self.assertEqual(actual_ids, expected_ids)
 
@@ -4847,10 +4855,9 @@ class ImproperCandidateContestTest(absltest.TestCase):
         </Election>
       </ElectionReport>
     """
-    root = etree.fromstring(candidate_election)
-    validator = election_rules.ImproperCandidateContest(root)
+    self.validator.election_tree = etree.fromstring(candidate_election)
     expected_cand = ["can123"]
-    actual_cand = validator._gather_invalid_candidates()
+    actual_cand = self.validator._gather_invalid_candidates()
 
     self.assertEqual(actual_cand, expected_cand)
 
@@ -4886,10 +4893,9 @@ class ImproperCandidateContestTest(absltest.TestCase):
         </Election>
       </ElectionReport>
     """
-    root = etree.fromstring(candidate_election)
-    validator = election_rules.ImproperCandidateContest(root)
+    self.validator.election_tree = etree.fromstring(candidate_election)
 
-    validator.check()
+    self.validator.check()
 
   def test_candidates_with_ballot_selections_options_get_flagged_warns(self):
     candidate_election = """
@@ -4920,11 +4926,10 @@ class ImproperCandidateContestTest(absltest.TestCase):
         </Election>
       </ElectionReport>
     """
-    root = etree.fromstring(candidate_election)
-    validator = election_rules.ImproperCandidateContest(root)
+    self.validator.election_tree = etree.fromstring(candidate_election)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertEqual(
         context.exception.log_entry[0].message,
@@ -4970,11 +4975,10 @@ class ImproperCandidateContestTest(absltest.TestCase):
         </Election>
       </ElectionReport>
     """
-    root = etree.fromstring(election_string)
-    validator = election_rules.ImproperCandidateContest(root)
+    self.validator.election_tree = etree.fromstring(election_string)
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      validator.check()
+      self.validator.check()
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
         context.exception.log_entry[0].message,
@@ -4983,8 +4987,23 @@ class ImproperCandidateContestTest(absltest.TestCase):
         " BallotMeasureContest instead of a CandidateContest.",
     )
 
+  def test_election_rules_include_improper_candidate_contest(self):
+    self.assertIn(
+        election_rules.ImproperCandidateContest,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class WinnerCountLimitTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = election_rules.WinnerCountLimit()
+
+  def test_elements_returns_candidate_contest(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["CandidateContest"])
 
   def test_empty_candidate_ids_are_ignored_succeeds(self):
     election_string = """
@@ -5009,10 +5028,10 @@ class WinnerCountLimitTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    validator = election_rules.WinnerCountLimit(election_tree)
-    validator.setup()
+    self.validator.election_tree = election_tree
+    self.validator.setup()
 
-    validator.check(election_tree.find(".//Contest"))
+    self.validator.check(election_tree.find(".//Contest"))
 
   def test_winner_count_equals_number_elected_succeeds(self):
     election_string = """
@@ -5041,10 +5060,10 @@ class WinnerCountLimitTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    validator = election_rules.WinnerCountLimit(election_tree)
-    validator.setup()
+    self.validator.election_tree = election_tree
+    self.validator.setup()
 
-    validator.check(election_tree.find(".//Contest"))
+    self.validator.check(election_tree.find(".//Contest"))
 
   def test_winner_count_exceeds_number_elected_fails(self):
     election_string = """
@@ -5073,11 +5092,11 @@ class WinnerCountLimitTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    validator = election_rules.WinnerCountLimit(election_tree)
-    validator.setup()
+    self.validator.election_tree = election_tree
+    self.validator.setup()
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree.find(".//Contest"))
+      self.validator.check(election_tree.find(".//Contest"))
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Contest cc1 has 2 candidates with PostElectionStatus of 'winner' or"
@@ -5104,10 +5123,10 @@ class WinnerCountLimitTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    validator = election_rules.WinnerCountLimit(election_tree)
-    validator.setup()
+    self.validator.election_tree = election_tree
+    self.validator.setup()
 
-    validator.check(election_tree.find(".//Contest"))
+    self.validator.check(election_tree.find(".//Contest"))
 
   def test_number_elected_is_missing_and_winner_count_exceeds_default_fails(
       self,
@@ -5137,11 +5156,11 @@ class WinnerCountLimitTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    validator = election_rules.WinnerCountLimit(election_tree)
-    validator.setup()
+    self.validator.election_tree = election_tree
+    self.validator.setup()
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree.find(".//Contest"))
+      self.validator.check(election_tree.find(".//Contest"))
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Contest cc1 has 2 candidates with PostElectionStatus of 'winner' or"
@@ -5175,11 +5194,11 @@ class WinnerCountLimitTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    validator = election_rules.WinnerCountLimit(election_tree)
-    validator.setup()
+    self.validator.election_tree = election_tree
+    self.validator.setup()
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree.find(".//Contest"))
+      self.validator.check(election_tree.find(".//Contest"))
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Contest cc1 has 2 candidates with PostElectionStatus of 'winner' or"
@@ -5219,13 +5238,28 @@ class WinnerCountLimitTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    validator = election_rules.WinnerCountLimit(election_tree)
-    validator.setup()
+    self.validator.election_tree = election_tree
+    self.validator.setup()
 
-    validator.check(election_tree.find(".//Contest"))
+    self.validator.check(election_tree.find(".//Contest"))
+
+  def test_election_rules_include_winner_count_limit(self):
+    self.assertIn(
+        election_rules.WinnerCountLimit,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = election_rules.SubsequentContestIdIsValidRelatedContest()
+
+  def test_elements_returns_election_report(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ElectionReport"])
 
   def test_contests_without_any_end_dates_do_not_compare_end_dates(self):
     root_string = """
@@ -5241,11 +5275,8 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_election_without_end_date_does_not_reuse_previous_contest_end_date(
       self,
@@ -5272,11 +5303,8 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_valid_subsequent_contest_succeeds(self):
     root_string = """
@@ -5303,11 +5331,8 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_subsequent_contest_with_mismatched_office_ids_fails(self):
     root_string = """
@@ -5326,12 +5351,9 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertIn(
         "Contest cc_123 references a subsequent contest with a different "
@@ -5356,12 +5378,9 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertIn(
         "Contest cc_123 references a subsequent contest with different primary "
@@ -5384,11 +5403,8 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_subsequent_contest_with_earlier_end_date_from_election_fails(self):
     root_string = """
@@ -5410,12 +5426,9 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertIn(
         "Contest cc_123 references a subsequent contest with an earlier end "
@@ -5445,12 +5458,9 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertIn(
         "Contest cc_123 references a subsequent contest with an earlier end "
@@ -5476,12 +5486,9 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertIn(
         "Contest cc_123 is listed as a composing contest for its subsequent "
@@ -5503,12 +5510,9 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
         context.exception.log_entry[0].message,
@@ -5535,11 +5539,8 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_contests_without_office_ids_succeeds(self):
     root_string = """
@@ -5557,11 +5558,8 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_whitespace_office_ids_are_treated_as_missing_succeeds(self):
     root_string = """
@@ -5582,11 +5580,8 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_only_subsequent_contest_has_primary_party_ids_fails(self):
     root_string = """
@@ -5608,12 +5603,9 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
         context.exception.log_entry[0].message,
@@ -5647,14 +5639,26 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.SubsequentContestIdIsValidRelatedContest(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
+
+  def test_election_rules_include_subsequent_contest_id_is_valid(self):
+    self.assertIn(
+        election_rules.SubsequentContestIdIsValidRelatedContest,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class ComposingContestIdsTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = election_rules.ComposingContestIdsAreValidRelatedContests()
+
+  def test_elements_returns_election_report(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ElectionReport"])
 
   def test_valid_composing_contests_succeeds(self):
     root_string = """
@@ -5680,11 +5684,8 @@ class ComposingContestIdsTest(absltest.TestCase):
     """
 
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.ComposingContestIdsAreValidRelatedContests(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_composing_contest_appears_multiple_times_fails(self):
     root_string = """
@@ -5703,12 +5704,9 @@ class ComposingContestIdsTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.ComposingContestIdsAreValidRelatedContests(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertIn(
         "Contest cc_456 is listed as a ComposingContest for more than one "
         "parent contest.  ComposingContests should be a strict hierarchy",
@@ -5732,12 +5730,9 @@ class ComposingContestIdsTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.ComposingContestIdsAreValidRelatedContests(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertIn(
         "Contest cc_123 and composing contest cc_456 have different office ids",
         context.exception.log_entry[0].message,
@@ -5760,12 +5755,9 @@ class ComposingContestIdsTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.ComposingContestIdsAreValidRelatedContests(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertIn(
         "Contest cc_123 and composing contest cc_456 have different primary "
         "party ids",
@@ -5788,12 +5780,9 @@ class ComposingContestIdsTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.ComposingContestIdsAreValidRelatedContests(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertIn(
         "Contest cc_456 and contest cc_123 reference each other as composing "
         "contests",
@@ -5813,12 +5802,9 @@ class ComposingContestIdsTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.ComposingContestIdsAreValidRelatedContests(
-        election_tree
-    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(election_tree)
+      self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
         context.exception.log_entry[0].message,
@@ -5840,11 +5826,8 @@ class ComposingContestIdsTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.ComposingContestIdsAreValidRelatedContests(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
 
   def test_whitespace_office_ids_are_treated_as_missing_succeeds(self):
     root_string = """
@@ -5863,11 +5846,14 @@ class ComposingContestIdsTest(absltest.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(root_string)
-    validator = election_rules.ComposingContestIdsAreValidRelatedContests(
-        election_tree
-    )
 
-    validator.check(election_tree)
+    self.validator.check(election_tree)
+
+  def test_election_rules_include_composing_contest_ids_are_valid(self):
+    self.assertIn(
+        election_rules.ComposingContestIdsAreValidRelatedContests,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class ContestContainsValidStartDateTest(absltest.TestCase):
@@ -5974,6 +5960,12 @@ class ContestContainsValidStartDateTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
     self.assertIsNone(self.validator.start_date)
+
+  def test_election_rules_include_contest_contains_valid_start_date(self):
+    self.assertIn(
+        election_rules.ContestContainsValidStartDate,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class ContestContainsValidEndDateTest(absltest.TestCase):
