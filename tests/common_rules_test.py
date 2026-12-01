@@ -54,43 +54,46 @@ class SchemaTest(absltest.TestCase):
     </xs:schema>
   """)
 
-  def test_invalid_tree_points_at_failing_element(self):
-    election_tree = etree.ElementTree(etree.fromstring("<Person/>"))
-    validator = common_rules.Schema(election_tree, SchemaTest._schema_tree)
+  def setUp(self):
+    super().setUp()
+    self.election_tree = etree.ElementTree(etree.fromstring("<Person/>"))
+    self.validator = common_rules.Schema(
+        self.election_tree, SchemaTest._schema_tree
+    )
 
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
+
+  def test_invalid_tree_points_at_failing_element(self):
     with self.assertRaises(loggers.ElectionFatal) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertEqual(
-        context.exception.log_entry[0].elements, [election_tree.getroot()]
+        context.exception.log_entry[0].elements, [self.election_tree.getroot()]
     )
 
   def test_error_without_path_points_at_root(self):
-    election_tree = etree.ElementTree(etree.fromstring("<Person/>"))
-    validator = common_rules.Schema(election_tree, SchemaTest._schema_tree)
     error = types.SimpleNamespace(path=None)
 
-    elements = validator._get_error_elements(error)
+    elements = self.validator._get_error_elements(error)
 
-    self.assertEqual(elements, [election_tree.getroot()])
+    self.assertEqual(elements, [self.election_tree.getroot()])
 
   def test_error_with_unmatched_path_points_at_root(self):
-    election_tree = etree.ElementTree(etree.fromstring("<Person/>"))
-    validator = common_rules.Schema(election_tree, SchemaTest._schema_tree)
     error = types.SimpleNamespace(path="/Report")
 
-    elements = validator._get_error_elements(error)
+    elements = self.validator._get_error_elements(error)
 
-    self.assertEqual(elements, [election_tree.getroot()])
+    self.assertEqual(elements, [self.election_tree.getroot()])
 
   def test_error_with_invalid_path_points_at_root(self):
-    election_tree = etree.ElementTree(etree.fromstring("<Person/>"))
-    validator = common_rules.Schema(election_tree, SchemaTest._schema_tree)
     error = types.SimpleNamespace(path="/Person[")
 
-    elements = validator._get_error_elements(error)
+    elements = self.validator._get_error_elements(error)
 
-    self.assertEqual(elements, [election_tree.getroot()])
+    self.assertEqual(elements, [self.election_tree.getroot()])
 
   def test_valid_schema_and_tree_succeeds(self):
     root_string = """
@@ -102,10 +105,9 @@ class SchemaTest(absltest.TestCase):
         </Person>
       </Report>
     """
-    election_tree = etree.fromstring(root_string)
-    validator = common_rules.Schema(election_tree, SchemaTest._schema_tree)
+    self.validator.election_tree = etree.fromstring(root_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_schema_parse_failure_fails(self):
     schema_tree = etree.fromstring(b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -131,14 +133,19 @@ class SchemaTest(absltest.TestCase):
         <Age>38</Age>
       </Person>
     """
-    election_tree = etree.fromstring(root_string)
-    validator = common_rules.Schema(election_tree, SchemaTest._schema_tree)
+    self.validator.election_tree = etree.fromstring(root_string)
 
     with self.assertRaises(loggers.ElectionFatal) as context:
-      validator.check()
+      self.validator.check()
     self.assertIn(
         "The election file didn't validate against schema",
         context.exception.log_entry[0].message,
+    )
+
+  def test_common_rules_include_schema(self):
+    self.assertIn(
+        common_rules.Schema,
+        common_rules.COMMON_RULES,
     )
 
 
@@ -208,29 +215,48 @@ class OptionalAndEmptyTest(absltest.TestCase):
 
     self.validator.check(empty_element)
 
+  def test_common_rules_include_optional_and_empty(self):
+    self.assertIn(
+        common_rules.OptionalAndEmpty,
+        common_rules.COMMON_RULES,
+    )
+
 
 class EncodingTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.Encoding()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_utf8_encoding_succeeds(self):
     root_string = io.BytesIO(b"""<?xml version="1.0" encoding="UTF-8"?>
       <Report/>
     """)
-    election_tree = etree.parse(root_string)
-    validator = common_rules.Encoding(election_tree)
+    self.validator.election_tree = etree.parse(root_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_non_utf8_encoding_fails(self):
     root_string = io.BytesIO(b"""<?xml version="1.0" encoding="us-ascii"?>
       <Report/>
     """)
-    election_tree = etree.parse(root_string)
-    validator = common_rules.Encoding(election_tree)
+    self.validator.election_tree = etree.parse(root_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message, "Encoding on file is not UTF-8"
+    )
+
+  def test_common_rules_include_encoding(self):
+    self.assertIn(
+        common_rules.Encoding,
+        common_rules.COMMON_RULES,
     )
 
 
@@ -311,6 +337,12 @@ class LanguageCodeTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionError):
       self.validator.check(empty_element)
 
+  def test_common_rules_include_language_code(self):
+    self.assertIn(
+        common_rules.LanguageCode,
+        common_rules.COMMON_RULES,
+    )
+
 
 class EmptyTextTest(absltest.TestCase):
 
@@ -356,6 +388,12 @@ class EmptyTextTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionError):
       self.validator.check(element)
 
+  def test_common_rules_include_empty_text(self):
+    self.assertIn(
+        common_rules.EmptyText,
+        common_rules.COMMON_RULES,
+    )
+
 
 class EmptyStringTest(absltest.TestCase):
 
@@ -374,6 +412,11 @@ class EmptyStringTest(absltest.TestCase):
       </xs:schema>
     """)
     self.validator = common_rules.EmptyString(schema_tree=schema_tree)
+
+  def test_elements_returns_string_elements(self):
+    elements = self.validator.elements()
+
+    self.assertCountEqual(elements, ["FirstName", "LastName"])
 
   def test_non_empty_string_succeeds(self):
     element_string = "<FirstName>Jerry</FirstName>"
@@ -411,6 +454,12 @@ class EmptyStringTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_common_rules_include_empty_string(self):
+    self.assertIn(
+        common_rules.EmptyString,
+        common_rules.COMMON_RULES,
+    )
+
 
 class GpUnitOcdIdTest(parameterized.TestCase):
   """GpUnit OCD ID validation tests."""
@@ -422,13 +471,13 @@ class GpUnitOcdIdTest(parameterized.TestCase):
         local_file=None,
         ocd_id_list=["ocd-division/country:us/state:va"],
     )
-    self.gp_unit_ocd_id_validator = common_rules.GpUnitOcdId(
+    self.validator = common_rules.GpUnitOcdId(
         schema_tree=_SUBTYPE_SCHEMA_TREE,
         ocd_id_validator=self.ocd_id_validator,
     )
 
   def test_elements_includes_subtypes_except_reporting_device(self):
-    elements = self.gp_unit_ocd_id_validator.elements()
+    elements = self.validator.elements()
 
     self.assertCountEqual(elements, ["GpUnit", "ReportingUnit"])
 
@@ -449,7 +498,7 @@ class GpUnitOcdIdTest(parameterized.TestCase):
     elements = etree.fromstring(ocd_id_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      self.gp_unit_ocd_id_validator.check(elements)
+      self.validator.check(elements)
     self.assertEqual(
         context.exception.log_entry[0].message,
         "The GpUnit 1234567890 does not have an ocd-id.",
@@ -476,7 +525,7 @@ class GpUnitOcdIdTest(parameterized.TestCase):
     elements = etree.fromstring(ocd_id_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      self.gp_unit_ocd_id_validator.check(elements)
+      self.validator.check(elements)
     self.assertEqual(
         context.exception.log_entry[0].message,
         "The GpUnit 1234567890 does not have a valid ocd-id: 'invalid-ocd-id'.",
@@ -502,7 +551,7 @@ class GpUnitOcdIdTest(parameterized.TestCase):
     """
     elements = etree.fromstring(ocd_id_string)
 
-    self.gp_unit_ocd_id_validator.check(elements)
+    self.validator.check(elements)
 
   @parameterized.parameters(*common_rules._GPUNIT_TYPES_WITHOUT_OCD_IDS)
   def test_gp_unit_without_ocd_id_is_valid_for_type_succeeds(self, gpunit_type):
@@ -514,12 +563,18 @@ class GpUnitOcdIdTest(parameterized.TestCase):
     """
     elements = etree.fromstring(ocd_id_string)
 
-    self.gp_unit_ocd_id_validator.check(elements)
+    self.validator.check(elements)
 
   def test_elements_includes_gp_unit_and_reporting_unit_succeeds(self):
     self.assertEqual(
-        self.gp_unit_ocd_id_validator.elements(),
+        self.validator.elements(),
         ["GpUnit", "ReportingUnit"],
+    )
+
+  def test_common_rules_include_gp_unit_ocd_id(self):
+    self.assertIn(
+        common_rules.GpUnitOcdId,
+        common_rules.COMMON_RULES,
     )
 
 
@@ -529,6 +584,11 @@ class DuplicatedGpUnitOcdIdTest(absltest.TestCase):
   def setUp(self):
     super(DuplicatedGpUnitOcdIdTest, self).setUp()
     self.validator = common_rules.DuplicatedGpUnitOcdId()
+
+  def test_elements_returns_gp_unit_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["GpUnitCollection"])
 
   def test_gp_unit_collection_ocd_id_duplicate_fails(self):
     ocd_id_string = """
@@ -617,6 +677,12 @@ class DuplicatedGpUnitOcdIdTest(absltest.TestCase):
 
     self.validator.check(elements)
 
+  def test_common_rules_include_duplicated_gp_unit_ocd_id(self):
+    self.assertIn(
+        common_rules.DuplicatedGpUnitOcdId,
+        common_rules.COMMON_RULES,
+    )
+
 
 class ValidIDREFTest(absltest.TestCase):
 
@@ -673,6 +739,10 @@ class ValidIDREFTest(absltest.TestCase):
     </Report>
   """
 
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.ValidIDREF()
+
   # setup test
   def test_generates_two_mappings_and_sets_them_as_instance_variables_succeeds(
       self,
@@ -685,26 +755,24 @@ class ValidIDREFTest(absltest.TestCase):
         "PersonId": "Person",
         "ElectoralDistrictId": "GpUnit",
     }
-    validator = common_rules.ValidIDREF()
-    validator._gather_object_ids_by_type = lambda: expected_obj_id_mapping
-    validator._gather_reference_mapping = lambda: expected_elem_ref_mapping
-    validator.setup()
+    self.validator._gather_object_ids_by_type = lambda: expected_obj_id_mapping
+    self.validator._gather_reference_mapping = lambda: expected_elem_ref_mapping
+    self.validator.setup()
 
-    self.assertEqual(validator.object_id_mapping, expected_obj_id_mapping)
+    self.assertEqual(self.validator.object_id_mapping, expected_obj_id_mapping)
     self.assertEqual(
-        validator.element_reference_mapping, expected_elem_ref_mapping
+        self.validator.element_reference_mapping, expected_elem_ref_mapping
     )
 
   # _gather_object_ids_by_type test
   def test_map_of_element_types_to_set_of_object_ids_succeeds(self):
-    element_tree = etree.fromstring(self._root_string)
-    validator = common_rules.ValidIDREF(element_tree)
+    self.validator.election_tree = etree.fromstring(self._root_string)
     expected_id_mapping = {
         "Person": {"per001", "per002"},
         "Candidate": {"can001"},
     }
 
-    actual_id_mapping = validator._gather_object_ids_by_type()
+    actual_id_mapping = self.validator._gather_object_ids_by_type()
 
     self.assertEqual(actual_id_mapping, expected_id_mapping)
 
@@ -730,8 +798,7 @@ class ValidIDREFTest(absltest.TestCase):
   def test_the_name_of_the_reference_type_for_given_element_name_succeeds(
       self,
   ):
-    validator = common_rules.ValidIDREF()
-    validator.object_id_mapping = {
+    self.validator.object_id_mapping = {
         "GpUnit": ["gp001"],
         "Party": ["par001"],
         "Person": ["per001"],
@@ -768,7 +835,7 @@ class ValidIDREFTest(absltest.TestCase):
         "ElementIsIncorrectlyIDREF": None,
     }
     for ref_elem, expected_ref_type in ref_type_mappings.items():
-      actual_ref_type = validator._determine_reference_type(ref_elem)
+      actual_ref_type = self.validator._determine_reference_type(ref_elem)
       try:
         self.assertEqual(actual_ref_type, expected_ref_type)
       except AssertionError:
@@ -779,22 +846,22 @@ class ValidIDREFTest(absltest.TestCase):
 
   # elements test
   def test_list_of_keys_from_element_reference_mapping_succeeds(self):
-    validator = common_rules.ValidIDREF()
-    validator.element_reference_mapping = {
+    self.validator.element_reference_mapping = {
         "PersonId": "Person",
         "ElectoralDistrictId": "GpUnit",
     }
 
-    self.assertEqual(validator.elements(), ["PersonId", "ElectoralDistrictId"])
+    self.assertEqual(
+        self.validator.elements(), ["PersonId", "ElectoralDistrictId"]
+    )
 
   # check test
   def test_idref_elements_reference_the_proper_type_succeeds(self):
-    validator = common_rules.ValidIDREF()
-    validator.object_id_mapping = {
+    self.validator.object_id_mapping = {
         "Person": {"per001", "per002"},
         "GpUnit": {"gp001", "gp002"},
     }
-    validator.element_reference_mapping = {
+    self.validator.element_reference_mapping = {
         "ElectoralDistrictId": "GpUnit",
         "OfficeHolderPersonIds": "Person",
         "PartyLeaderId": "Person",
@@ -812,20 +879,19 @@ class ValidIDREFTest(absltest.TestCase):
       <ElectoralDistrictId></ElectoralDistrictId>
     """)
 
-    validator.check(idref_element)
-    validator.check(party_leader_id_element)
-    validator.check(idrefs_element)
-    validator.check(empty_element)
+    self.validator.check(idref_element)
+    self.validator.check(party_leader_id_element)
+    self.validator.check(idrefs_element)
+    self.validator.check(empty_element)
 
   def test_idref_elements_fail_to_reference_the_proper_type_fails(
       self,
   ):
-    validator = common_rules.ValidIDREF()
-    validator.object_id_mapping = {
+    self.validator.object_id_mapping = {
         "Person": {"per001", "per002"},
         "GpUnit": {"gp001", "gp002"},
     }
-    validator.element_reference_mapping = {
+    self.validator.element_reference_mapping = {
         "ElectoralDistrictId": "GpUnit",
         "OfficeHolderPersonIds": "Person",
     }
@@ -837,7 +903,7 @@ class ValidIDREFTest(absltest.TestCase):
     """)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(idref_element)
+      self.validator.check(idref_element)
     self.assertIn(
         (
             "gp004 is not a valid IDREF. ElectoralDistrictId should contain an "
@@ -846,7 +912,7 @@ class ValidIDREFTest(absltest.TestCase):
         context.exception.log_entry[0].message,
     )
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(idrefs_element)
+      self.validator.check(idrefs_element)
     self.assertIn(
         (
             "per004 is not a valid IDREF. OfficeHolderPersonIds should contain"
@@ -863,11 +929,10 @@ class ValidIDREFTest(absltest.TestCase):
     )
 
   def test_reference_type_not_present_fails(self):
-    validator = common_rules.ValidIDREF()
-    validator.object_id_mapping = {
+    self.validator.object_id_mapping = {
         "GpUnit": {"gp001", "gp002"},
     }
-    validator.element_reference_mapping = {
+    self.validator.element_reference_mapping = {
         "ElectoralDistrictId": "GpUnit",
         "OfficeHolderPersonIds": "Person",
     }
@@ -876,7 +941,7 @@ class ValidIDREFTest(absltest.TestCase):
     """)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(idrefs_element)
+      self.validator.check(idrefs_element)
     self.assertIn(
         (
             "per004 is not a valid IDREF. OfficeHolderPersonIds should contain"
@@ -892,12 +957,23 @@ class ValidIDREFTest(absltest.TestCase):
         context.exception.log_entry[1].message,
     )
 
+  def test_common_rules_include_valid_idref(self):
+    self.assertIn(
+        common_rules.ValidIDREF,
+        common_rules.COMMON_RULES,
+    )
+
 
 class BadCharactersInPersonFullNameTest(absltest.TestCase):
 
   def setUp(self):
     super(BadCharactersInPersonFullNameTest, self).setUp()
     self.validator = common_rules.BadCharactersInPersonFullName()
+
+  def test_elements_returns_person(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Person"])
 
   def test_person_fullname_valid_succeeds(self):
     root_string = """
@@ -998,12 +1074,23 @@ class BadCharactersInPersonFullNameTest(absltest.TestCase):
         "Person has known bad characters in FullName field.",
     )
 
+  def test_common_rules_include_bad_characters_in_person_full_name(self):
+    self.assertIn(
+        common_rules.BadCharactersInPersonFullName,
+        common_rules.COMMON_RULES,
+    )
+
 
 class DuplicateGpUnitsTest(absltest.TestCase):
 
   def setUp(self):
     super(DuplicateGpUnitsTest, self).setUp()
     self.validator = common_rules.DuplicateGpUnits()
+
+  def test_elements_returns_gp_unit_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["GpUnitCollection"])
 
   def test_duplicate_composing_gp_units_points_at_both_gp_units(self):
     element = etree.fromstring("""
@@ -1200,6 +1287,12 @@ class DuplicateGpUnitsTest(absltest.TestCase):
         ],
     )
 
+  def test_common_rules_include_duplicate_gp_units(self):
+    self.assertIn(
+        common_rules.DuplicateGpUnits,
+        common_rules.COMMON_RULES,
+    )
+
 
 class OtherTypeTest(absltest.TestCase):
 
@@ -1299,6 +1392,12 @@ class OtherTypeTest(absltest.TestCase):
     eligible_elements = validator.elements()
 
     self.assertEmpty(eligible_elements)
+
+  def test_common_rules_include_other_type(self):
+    self.assertIn(
+        common_rules.OtherType,
+        common_rules.COMMON_RULES,
+    )
 
 
 class UniqueLabelTest(absltest.TestCase):
