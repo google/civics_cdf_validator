@@ -1402,6 +1402,10 @@ class OtherTypeTest(absltest.TestCase):
 
 class UniqueLabelTest(absltest.TestCase):
 
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.UniqueLabel(schema_tree=_TEST_SCHEMA_TREE)
+
   def test_elements_with_type_internationalized_text_succeeds(self):
     schema_tree = etree.fromstring(b"""<?xml version="1.0" encoding="UTF-8"?>
       <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -1430,38 +1434,40 @@ class UniqueLabelTest(absltest.TestCase):
       <Directions label="us-standard"/>
     """
     element = etree.fromstring(unique_element_label_string)
-    validator = common_rules.UniqueLabel(schema_tree=_TEST_SCHEMA_TREE)
 
-    validator.check(element)
+    self.validator.check(element)
     no_element_label_string = """
       <Directions/>
     """
     element = etree.fromstring(no_element_label_string)
-    validator = common_rules.UniqueLabel(schema_tree=_TEST_SCHEMA_TREE)
-    validator.check(element)
+    self.validator.check(element)
 
   def test_not_all_labels_are_unique_fails(self):
     unique_element_label_string = """
       <Directions label="us-standard"/>
     """
     element = etree.fromstring(unique_element_label_string)
-    validator = common_rules.UniqueLabel(schema_tree=_TEST_SCHEMA_TREE)
-    validator.labels = {"us-standard"}
+    self.validator.labels = {"us-standard"}
 
     with self.assertRaises(loggers.ElectionError):
-      validator.check(element)
+      self.validator.check(element)
 
   def test_label_seen_in_previous_check_fails(self):
     first_element = etree.fromstring('<Directions label="label-fake"/>')
     second_element = etree.fromstring('<Directions label="label-fake"/>')
-    validator = common_rules.UniqueLabel(schema_tree=_TEST_SCHEMA_TREE)
-    validator.check(first_element)
+    self.validator.check(first_element)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(second_element)
+      self.validator.check(second_element)
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Duplicate label 'label-fake'. Label already defined",
+    )
+
+  def test_common_rules_include_unique_label(self):
+    self.assertIn(
+        common_rules.UniqueLabel,
+        common_rules.COMMON_RULES,
     )
 
 
@@ -1470,6 +1476,11 @@ class PersonHasUniqueFullNameTest(absltest.TestCase):
   def setUp(self):
     super(PersonHasUniqueFullNameTest, self).setUp()
     self.validator = common_rules.PersonHasUniqueFullName()
+
+  def test_elements_returns_person_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["PersonCollection"])
 
   def test_empty_person_collection_raises_info(self):
     root_string = """
@@ -1632,6 +1643,12 @@ class PersonHasUniqueFullNameTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_common_rules_include_person_has_unique_full_name(self):
+    self.assertIn(
+        common_rules.PersonHasUniqueFullName,
+        common_rules.COMMON_RULES,
+    )
+
 
 class IndependentPartyNameTest(absltest.TestCase):
 
@@ -1695,12 +1712,23 @@ class IndependentPartyNameTest(absltest.TestCase):
 
     self.validator.check(party_element)
 
+  def test_common_rules_include_independent_party_name(self):
+    self.assertIn(
+        common_rules.IndependentPartyName,
+        common_rules.COMMON_RULES,
+    )
+
 
 class ValidStableIDTest(absltest.TestCase):
 
   def setUp(self):
     super(ValidStableIDTest, self).setUp()
     self.validator = common_rules.ValidStableID()
+
+  def test_elements_returns_external_identifiers(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ExternalIdentifiers"])
 
   def test_valid_stable_id_succeeds(self):
     test_string = """
@@ -1781,8 +1809,23 @@ class ValidStableIDTest(absltest.TestCase):
         context.exception.log_entry[0].elements[0].tag, "ExternalIdentifiers"
     )
 
+  def test_common_rules_include_valid_stable_id(self):
+    self.assertIn(
+        common_rules.ValidStableID,
+        common_rules.COMMON_RULES,
+    )
+
 
 class UniqueStableIDTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.UniqueStableID()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_duplicate_stable_id_points_at_every_element_using_it(self):
     root_string = """
@@ -1808,10 +1851,10 @@ class UniqueStableIDTest(absltest.TestCase):
     </ElectionReport>
     """
     election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.UniqueStableID(election_tree)
+    self.validator.election_tree = election_tree
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertEqual(
         context.exception.log_entry[0].elements,
@@ -1841,9 +1884,9 @@ class UniqueStableIDTest(absltest.TestCase):
         </Candidate>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
-    common_rules.UniqueStableID(election_tree).check()
+    self.validator.check()
 
   def test_unique_stable_id_fails(self):
     test_string = """
@@ -1868,10 +1911,10 @@ class UniqueStableIDTest(absltest.TestCase):
         </Candidate>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      common_rules.UniqueStableID(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Stable ID 04_AS is not unique as it is mapped in ['off04_AS', 'can1']",
@@ -1921,10 +1964,10 @@ class UniqueStableIDTest(absltest.TestCase):
         </Election>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      common_rules.UniqueStableID(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Stable ID 04_AS is not unique as it is mapped in ['off04_AS', 'can1']",
@@ -1985,10 +2028,10 @@ class UniqueStableIDTest(absltest.TestCase):
         </Candidate>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      common_rules.UniqueStableID(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Stable ID 04_AS is not unique as it is mapped in ['off04_AS', 'can1']",
@@ -2028,11 +2071,10 @@ class UniqueStableIDTest(absltest.TestCase):
         </Party>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = common_rules.UniqueStableID(election_tree)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Stable ID stable-fake is not unique as it is mapped in ['Fake Party',"
@@ -2067,15 +2109,20 @@ class UniqueStableIDTest(absltest.TestCase):
         </Party>
       </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = common_rules.UniqueStableID(election_tree)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Stable ID stable-fake is not unique as it is mapped in"
         " ['Partido Falso', 'par-fake']",
+    )
+
+  def test_common_rules_include_unique_stable_id(self):
+    self.assertIn(
+        common_rules.UniqueStableID,
+        common_rules.COMMON_RULES,
     )
 
 
@@ -2124,6 +2171,12 @@ class MissingStableIdsTest(parameterized.TestCase):
         "The element is missing a stable id",
     )
 
+  def test_common_rules_include_missing_stable_ids(self):
+    self.assertIn(
+        common_rules.MissingStableIds,
+        common_rules.COMMON_RULES,
+    )
+
 
 class PersonsMissingPartyDataTest(absltest.TestCase):
 
@@ -2152,6 +2205,12 @@ class PersonsMissingPartyDataTest(absltest.TestCase):
 
     with self.assertRaises(loggers.ElectionWarning):
       self.validator.check(etree.fromstring(element_string))
+
+  def test_common_rules_include_persons_missing_party_data(self):
+    self.assertIn(
+        common_rules.PersonsMissingPartyData,
+        common_rules.COMMON_RULES,
+    )
 
 
 class AllCapsTest(absltest.TestCase):
@@ -2376,6 +2435,12 @@ class AllCapsTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionWarning):
       self.validator.check(element)
 
+  def test_common_rules_include_all_caps(self):
+    self.assertIn(
+        common_rules.AllCaps,
+        common_rules.COMMON_RULES,
+    )
+
 
 class AllLanguagesTest(absltest.TestCase):
 
@@ -2440,6 +2505,12 @@ class AllLanguagesTest(absltest.TestCase):
     self.validator.required_languages = ["en"]
 
     self.validator.check(empty_element)
+
+  def test_common_rules_include_all_languages(self):
+    self.assertIn(
+        common_rules.AllLanguages,
+        common_rules.COMMON_RULES,
+    )
 
 
 class ValidEnumerationsTest(absltest.TestCase):
@@ -2605,6 +2676,12 @@ class ValidEnumerationsTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_common_rules_include_valid_enumerations(self):
+    self.assertIn(
+        common_rules.ValidEnumerations,
+        common_rules.COMMON_RULES,
+    )
+
 
 class ValidateOcdidLowerCaseTest(absltest.TestCase):
 
@@ -2685,6 +2762,12 @@ class ValidateOcdidLowerCaseTest(absltest.TestCase):
     """
     self.validator.check(etree.fromstring(empty_value_string))
 
+  def test_common_rules_include_validate_ocdid_lower_case(self):
+    self.assertIn(
+        common_rules.ValidateOcdidLowerCase,
+        common_rules.COMMON_RULES,
+    )
+
 
 class PartyLeadershipMustExistTest(absltest.TestCase):
 
@@ -2711,6 +2794,15 @@ class PartyLeadershipMustExistTest(absltest.TestCase):
     </PartyCollection>
   """
 
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.PartyLeadershipMustExist()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
+
   # _gather_reference_values tests
   def test_set_of_party_leader_ids_succeeds(self):
     root_string = f"""
@@ -2723,8 +2815,8 @@ class PartyLeadershipMustExistTest(absltest.TestCase):
       </xml>
     """
     election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.PartyLeadershipMustExist(election_tree)
-    reference_values = validator._gather_reference_values()
+    self.validator.election_tree = election_tree
+    reference_values = self.validator._gather_reference_values()
 
     self.assertEqual(reference_values, {"p2", "p3"})
 
@@ -2740,8 +2832,8 @@ class PartyLeadershipMustExistTest(absltest.TestCase):
       </xml>
     """
     election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = common_rules.PartyLeadershipMustExist(election_tree)
-    defined_values = validator._gather_defined_values()
+    self.validator.election_tree = election_tree
+    defined_values = self.validator._gather_defined_values()
 
     self.assertEqual(defined_values, {"p4", "p5"})
 
@@ -2757,9 +2849,9 @@ class PartyLeadershipMustExistTest(absltest.TestCase):
       </xml>
     """
     root_string = io.BytesIO(bytes(xml_string.encode()))
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
-    common_rules.PartyLeadershipMustExist(election_tree).check()
+    self.validator.check()
 
   def test_party_leadership_exists_fails(self):
     xml_string = f"""
@@ -2768,13 +2860,28 @@ class PartyLeadershipMustExistTest(absltest.TestCase):
       </xml>
     """
     root_string = io.BytesIO(bytes(xml_string.encode()))
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
     with self.assertRaises(loggers.ElectionError):
-      common_rules.PartyLeadershipMustExist(election_tree).check()
+      self.validator.check()
+
+  def test_common_rules_include_party_leadership_must_exist(self):
+    self.assertIn(
+        common_rules.PartyLeadershipMustExist,
+        common_rules.COMMON_RULES,
+    )
 
 
 class ProhibitElectionDataTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = common_rules.ProhibitElectionData()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_election_element_is_not_present_succeeds(self):
     root_string = io.BytesIO(b"""
@@ -2782,9 +2889,9 @@ class ProhibitElectionDataTest(absltest.TestCase):
         <PersonCollection/>
       </xml>
     """)
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
-    common_rules.ProhibitElectionData(election_tree).check()
+    self.validator.check()
 
   def test_election_element_is_present_fails(self):
     root_string = io.BytesIO(b"""
@@ -2792,10 +2899,10 @@ class ProhibitElectionDataTest(absltest.TestCase):
         <Election/>
       </xml>
     """)
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      common_rules.ProhibitElectionData(election_tree).check()
+      self.validator.check()
     self.assertIn(
         "Election data is prohibited", context.exception.log_entry[0].message
     )
@@ -3021,6 +3128,12 @@ class URIValidatorTest(absltest.TestCase):
         "It is recommended to use https instead of http. "
         "The provided URI, 'http://www.ballotpedia.com'.",
         context.exception.log_entry[0].message,
+    )
+
+  def test_common_rules_include_uri_validator(self):
+    self.assertIn(
+        common_rules.URIValidator,
+        common_rules.COMMON_RULES,
     )
 
 
