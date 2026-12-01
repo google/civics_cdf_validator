@@ -683,11 +683,6 @@
         </ExternalIdentifier>
         <ExternalIdentifier>
           <Type>other</Type>
-          <OtherType>office-role</OtherType>
-          <Value>president</Value>
-        </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
           <OtherType>jurisdiction-id</OtherType>
           <Value>ru-united-states</Value>
         </ExternalIdentifier>
@@ -697,6 +692,7 @@
       <Name>
         <Text language="en">President of the United States</Text>
       </Name>
+      <Role>president</Role>
       <SelectionMethod>indirectly-elected</SelectionMethod>
       <Term>
         <Type>full-term</Type>
@@ -712,11 +708,6 @@
         </ExternalIdentifier>
         <ExternalIdentifier>
           <Type>other</Type>
-          <OtherType>office-role</OtherType>
-          <Value>state executive</Value>
-        </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
           <OtherType>jurisdiction-id</OtherType>
           <Value>ru-delaware</Value>
         </ExternalIdentifier>
@@ -727,6 +718,7 @@
       <Name>
         <Text language="en">Governor of Delaware</Text>
       </Name>
+      <Role>state executive</Role>
       <SelectionMethod>directly-elected</SelectionMethod>
       <Term>
         <Type>full-term</Type>

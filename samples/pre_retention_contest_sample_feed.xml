@@ -201,11 +201,6 @@
           <OtherType>jurisdiction-id</OtherType>
           <Value>ru-0002</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>office-role</OtherType>
-          <Value>superior court</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <IsPartisan>false</IsPartisan>
@@ -213,6 +208,7 @@
       <Name>
         <Text language="en">Justice of the Supreme Court of Virginia</Text>
       </Name>
+      <Role>superior court</Role>
       <SelectionMethod>appointed</SelectionMethod>
       <Term>
         <Type>full-term</Type>
