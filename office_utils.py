@@ -16,18 +16,6 @@
 from __future__ import print_function
 
 
-VALID_OFFICE_LEVELS = frozenset([
-    "Administrative Area 1",
-    "Administrative Area 2",
-    "Country",
-    "District",
-    "International",
-    "Municipality",
-    "Neighbourhood",
-    "Region",
-    "Ward",
-])
-
 VALID_OFFICE_ROLES = frozenset([
     "attorney general",
     "auditor",

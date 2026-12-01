@@ -126,15 +126,11 @@
         </ExternalIdentifier>
         <ExternalIdentifier>
           <Type>other</Type>
-          <OtherType>office-level</OtherType>
-          <Value>Country</Value>
-        </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
           <OtherType>office-role</OtherType>
           <Value>lower house</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
+      <Level>country</Level>
       <Name>
         <Text language="en">
 <![CDATA[Deputy of the National Assembly of Mali]]>
@@ -165,15 +161,11 @@
         </ExternalIdentifier>
         <ExternalIdentifier>
           <Type>other</Type>
-          <OtherType>office-level</OtherType>
-          <Value>Country</Value>
-        </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
           <OtherType>office-role</OtherType>
           <Value>president</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
+      <Level>country</Level>
       <Name>
         <Text language="en">
 <![CDATA[President of Mali]]>

@@ -1344,42 +1344,6 @@ class ValidJurisdictionID(base.ValidReferenceRule):
     return {elem.get("objectId") for elem in gp_unit_elements}
 
 
-class OfficesHaveValidOfficeLevel(base.BaseRule):
-  """Each office must have a valid office-level."""
-
-  def elements(self) -> list[str]:
-    return ["Office"]
-
-  def check(self, element: etree._Element) -> None:
-    office_levels = []
-    post_office_split_office_level_element = element.find("Level")
-    if rule_util.element_has_text(post_office_split_office_level_element):
-      office_levels.append(post_office_split_office_level_element.text)
-    else:
-      office_levels = [
-          ol_id.strip()
-          for ol_id in rule_util.get_external_id_values(element, "office-level")
-          if ol_id.strip()
-      ]
-
-    if not office_levels:
-      raise loggers.ElectionError.from_message(
-          "Office is missing an office level.",
-          [element],
-      )
-    if len(office_levels) > 1:
-      raise loggers.ElectionError.from_message(
-          "Office has more than one office level.",
-          [element],
-      )
-    office_level = office_levels[0]
-    if office_level not in office_utils.VALID_OFFICE_LEVELS:
-      raise loggers.ElectionError.from_message(
-          f"Office has an invalid office level: '{office_level}'.",
-          [element],
-      )
-
-
 class OfficesHaveValidOfficeRole(base.BaseRule):
   """Each office must have valid office role(s)."""
 
@@ -2136,7 +2100,6 @@ COMMON_RULES = (
     MultipleInternationalizedTextWithSameLanguageCode,
     NonExecutiveOfficeShouldHaveGovernmentBody,
     OfficesHaveJurisdictionID,
-    OfficesHaveValidOfficeLevel,
     OfficesHaveValidOfficeRole,
     OnlyOneCandidateImagePerPerson,
     OptionalAndEmpty,
