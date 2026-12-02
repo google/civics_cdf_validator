@@ -14,6 +14,15 @@ from lxml import etree
 
 class PersonHasOfficeTest(absltest.TestCase):
 
+  def setUp(self):
+    super().setUp()
+    self.validator = officeholder_rules.PersonHasOffice()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
+
   # _gather_reference_values tests
   def test_person_ids_from_person_collection_succeeds(self):
     root_string = """
@@ -25,9 +34,10 @@ class PersonHasOfficeTest(absltest.TestCase):
       </PersonCollection>
     </xml>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = officeholder_rules.PersonHasOffice(election_tree)
-    reference_values = validator._gather_reference_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    reference_values = self.validator._gather_reference_values()
 
     self.assertEqual(reference_values, {"p1", "p2", "p3"})
 
@@ -69,9 +79,10 @@ class PersonHasOfficeTest(absltest.TestCase):
       </PartyCollection>
     </xml>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = officeholder_rules.PersonHasOffice(election_tree)
-    defined_values = validator._gather_defined_values()
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
+    defined_values = self.validator._gather_defined_values()
     expected_defined_values = {"p1", "p2", "p3", "p4", "p5", "p6"}
 
     self.assertEqual(defined_values, expected_defined_values)
@@ -108,17 +119,15 @@ class PersonHasOfficeTest(absltest.TestCase):
       </PartyCollection>
     </xml>
     """)
-    election_tree = etree.parse(root_string)
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.parse(root_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_no_roots_succeeds(self):
     no_root_string = io.BytesIO(b"<OfficeHolderTenureCollection/>")
-    election_tree = etree.parse(no_root_string)
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.parse(no_root_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_no_person_collection_succeeds(self):
     no_collection_string = io.BytesIO(b"""
@@ -126,10 +135,9 @@ class PersonHasOfficeTest(absltest.TestCase):
         <OfficeHolderTenureCollection/>
       </xml>
     """)
-    election_tree = etree.parse(no_collection_string)
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.parse(no_collection_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_each_person_referenced_by_an_office_holder_tenure_succeeds(self):
     root_string = io.BytesIO(b"""
@@ -152,10 +160,9 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </xml>
     """)
-    election_tree = etree.parse(root_string)
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.parse(root_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_extra_person_referenced_by_an_office_holder_tenure_succeeds(
       self,
@@ -185,9 +192,9 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </xml>
     """)
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
-    officeholder_rules.PersonHasOffice(election_tree).check()
+    self.validator.check()
 
   def test_person_not_referenced_by_an_office_holder_tenure_fails(self):
     root_string = io.BytesIO(b"""
@@ -207,10 +214,10 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </xml>
     """)
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      officeholder_rules.PersonHasOffice(election_tree).check()
+      self.validator.check()
     self.assertIn(
         "No defined data for p3 found in the feed.",
         context.exception.log_entry[0].message,
@@ -233,10 +240,9 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeCollection>
     </xml>
     """)
-    election_tree = etree.parse(root_string)
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.parse(root_string)
 
-    validator.check()
+    self.validator.check()
 
   def test_extra_person_referenced_by_an_office_succeeds(self):
     # NOTE: That all offices have valid Persons is
@@ -264,9 +270,9 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeCollection>
     </xml>
     """)
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
-    officeholder_rules.PersonHasOffice(election_tree).check()
+    self.validator.check()
 
   def test_person_not_referenced_by_an_office_fails(self):
     root_string = io.BytesIO(b"""
@@ -286,10 +292,10 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeCollection>
     </xml>
     """)
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      officeholder_rules.PersonHasOffice(election_tree).check()
+      self.validator.check()
     self.assertIn(
         "No defined data for p3 found in the feed.",
         context.exception.log_entry[0].message,
@@ -308,10 +314,10 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeCollection>
     </xml>
     """)
-    election_tree = etree.parse(root_string)
+    self.validator.election_tree = etree.parse(root_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      officeholder_rules.PersonHasOffice(election_tree).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Office has 2 OfficeHolders. Must have exactly one.",
@@ -340,10 +346,11 @@ class PersonHasOfficeTest(absltest.TestCase):
       </PartyCollection>
     </xml>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    defined_values = validator._gather_defined_values()
+    defined_values = self.validator._gather_defined_values()
 
     self.assertEqual(defined_values, {"p1"})
 
@@ -366,11 +373,12 @@ class PersonHasOfficeTest(absltest.TestCase):
       </PartyCollection>
     </xml>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertEqual(
         context.exception.log_entry[0].message,
@@ -393,10 +401,11 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </xml>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    defined_values = validator._gather_defined_values()
+    defined_values = self.validator._gather_defined_values()
 
     self.assertEqual(defined_values, {"p1"})
 
@@ -415,12 +424,19 @@ class PersonHasOfficeTest(absltest.TestCase):
       </OfficeCollection>
     </xml>
     """
-    election_tree = etree.ElementTree(etree.fromstring(root_string))
-    validator = officeholder_rules.PersonHasOffice(election_tree)
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
-    defined_values = validator._gather_defined_values()
+    defined_values = self.validator._gather_defined_values()
 
     self.assertEqual(defined_values, {"p1"})
+
+  def test_officeholder_rules_include_person_has_office(self):
+    self.assertIn(
+        officeholder_rules.PersonHasOffice,
+        officeholder_rules.OFFICEHOLDER_RULES,
+    )
 
 
 class OfficeSelectionMethodMatchTest(absltest.TestCase):
@@ -471,6 +487,12 @@ class OfficeSelectionMethodMatchTest(absltest.TestCase):
         context.exception.log_entry[0].message,
         "OfficeSelectionMethod does not have a matching SelectionMethod"
         " in the corresponding Office element.",
+    )
+
+  def test_officeholder_rules_include_office_selection_method_match(self):
+    self.assertIn(
+        officeholder_rules.OfficeSelectionMethodMatch,
+        officeholder_rules.OFFICEHOLDER_RULES,
     )
 
 
@@ -544,6 +566,12 @@ class OfficeHolderTenureTermDatesTest(absltest.TestCase):
     """
 
     self.validator.check(etree.fromstring(office_holder_tenure))
+
+  def test_officeholder_rules_include_office_holder_tenure_term_dates(self):
+    self.assertIn(
+        officeholder_rules.OfficeHolderTenureTermDates,
+        officeholder_rules.OFFICEHOLDER_RULES,
+    )
 
 
 class OfficeTermDatesTest(absltest.TestCase):
@@ -683,6 +711,12 @@ class OfficeTermDatesTest(absltest.TestCase):
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Office should not contain Term data in post Office split feed.",
+    )
+
+  def test_officeholder_rules_include_office_term_dates(self):
+    self.assertIn(
+        officeholder_rules.OfficeTermDates,
+        officeholder_rules.OFFICEHOLDER_RULES,
     )
 
 
