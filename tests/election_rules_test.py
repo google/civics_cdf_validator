@@ -6120,6 +6120,12 @@ class ContestContainsValidEndDateTest(absltest.TestCase):
     self.assertEmpty(self.validator.error_log)
     self.assertIsNone(self.validator.end_date)
 
+  def test_election_rules_include_contest_contains_valid_end_date(self):
+    self.assertIn(
+        election_rules.ContestContainsValidEndDate,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ContestEndDateOccursAfterStartDateTest(absltest.TestCase):
 
@@ -6230,6 +6236,12 @@ class ContestEndDateOccursAfterStartDateTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_election_rules_include_contest_end_date_after_start_date(self):
+    self.assertIn(
+        election_rules.ContestEndDateOccursAfterStartDate,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ContestEndDateOccursBeforeSubsequentContestStartDateTest(
     absltest.TestCase
@@ -6242,6 +6254,11 @@ class ContestEndDateOccursBeforeSubsequentContestStartDateTest(
     self.validator = (
         election_rules.ContestEndDateOccursBeforeSubsequentContestStartDate()
     )
+
+  def test_elements_returns_election_report(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ElectionReport"])
 
   def test_contest_with_no_subsequent_contest_succeeds(self):
     election_report_string = """
@@ -6418,6 +6435,12 @@ class ContestEndDateOccursBeforeSubsequentContestStartDateTest(
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_election_rules_include_end_date_before_subsequent_start_date(self):
+    self.assertIn(
+        election_rules.ContestEndDateOccursBeforeSubsequentContestStartDate,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ContestStartDateContainsCorrespondingEndDateTest(absltest.TestCase):
 
@@ -6503,12 +6526,23 @@ class ContestStartDateContainsCorrespondingEndDateTest(absltest.TestCase):
     self.validator.check(etree.fromstring(contest_string))
     self.assertEmpty(self.validator.error_log)
 
+  def test_election_rules_include_contest_start_date_contains_end_date(self):
+    self.assertIn(
+        election_rules.ContestStartDateContainsCorrespondingEndDate,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class CandidateContestTypesAreCompatibleTest(absltest.TestCase):
 
   def setUp(self):
     super(CandidateContestTypesAreCompatibleTest, self).setUp()
     self.validator = election_rules.CandidateContestTypesAreCompatible()
+
+  def test_elements_returns_candidate_contest(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["CandidateContest"])
 
   def test_contest_with_general_and_primary_types_fails(self):
     election_report_string = """
@@ -6611,6 +6645,12 @@ class CandidateContestTypesAreCompatibleTest(absltest.TestCase):
     )
 
     self.validator.check(contest_element)
+
+  def test_election_rules_include_candidate_contest_types_are_compatible(self):
+    self.assertIn(
+        election_rules.CandidateContestTypesAreCompatible,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class ValidatePollsCloseDatetimesTest(absltest.TestCase):
@@ -6750,6 +6790,12 @@ class ValidatePollsCloseDatetimesTest(absltest.TestCase):
     """
 
     self.validator.check(etree.fromstring(contest_string))
+
+  def test_election_rules_include_validate_polls_close_datetimes(self):
+    self.assertIn(
+        election_rules.ValidatePollsCloseDatetimes,
+        election_rules.ELECTION_RULES,
+    )
 
 
 class ValidateResultsExpectedTest(absltest.TestCase):
@@ -6965,6 +7011,12 @@ class ValidateResultsExpectedTest(absltest.TestCase):
         " Invalid isoformat string: 'invalid-date'",
     )
 
+  def test_election_rules_include_validate_results_expected(self):
+    self.assertIn(
+        election_rules.ValidateResultsExpected,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ValidateResultsEmbargoEndTest(absltest.TestCase):
 
@@ -7148,12 +7200,23 @@ class ValidateResultsEmbargoEndTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(contest_string))
 
+  def test_election_rules_include_validate_results_embargo_end(self):
+    self.assertIn(
+        election_rules.ValidateResultsEmbargoEnd,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ResultsReportingStagesMustHaveUniqueTypeTest(absltest.TestCase):
 
   def setUp(self):
     super(ResultsReportingStagesMustHaveUniqueTypeTest, self).setUp()
     self.validator = election_rules.ResultsReportingStagesMustHaveUniqueType()
+
+  def test_elements_returns_results_reporting_stage_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ResultsReportingStageCollection"])
 
   def test_empty_collection_succeeds(self):
     collection_string = """
@@ -7254,6 +7317,12 @@ class ResultsReportingStagesMustHaveUniqueTypeTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(collection_string))
 
+  def test_election_rules_include_reporting_stages_must_have_unique_type(self):
+    self.assertIn(
+        election_rules.ResultsReportingStagesMustHaveUniqueType,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ValidateResultReportingStagesTest(parameterized.TestCase):
   _EMPTY_STAGES_ERROR = (
@@ -7271,6 +7340,11 @@ class ValidateResultReportingStagesTest(parameterized.TestCase):
   def setUp(self):
     super().setUp()
     self.validator = election_rules.ValidateResultReportingStages()
+
+  def test_elements_returns_results_reporting_stage_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ResultsReportingStageCollection"])
 
   def test_registered_in_election_rules(self):
     self.assertIn(
@@ -7293,7 +7367,7 @@ class ValidateResultReportingStagesTest(parameterized.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    self.validator = election_rules.ValidateResultReportingStages(election_tree)
+    self.validator.election_tree = election_tree
     self.validator.setup()
     return election_tree.find(".//ResultsReportingStageCollection")
 
@@ -7347,14 +7421,14 @@ class ValidateResultReportingStagesTest(parameterized.TestCase):
       </ElectionReport>
     """
     election_tree = etree.fromstring(election_string)
-    validator = election_rules.ValidateResultReportingStages(election_tree)
-    validator.setup()
+    self.validator.election_tree = election_tree
+    self.validator.setup()
     collection_element = election_tree.find(
         ".//ResultsReportingStageCollection"
     )
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check(collection_element)
+      self.validator.check(collection_element)
 
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
@@ -7609,6 +7683,11 @@ class NotEmptyUniqueDataSourceUrisTest(absltest.TestCase):
     super(NotEmptyUniqueDataSourceUrisTest, self).setUp()
     self.validator = election_rules.NotEmptyUniqueDataSourceUris()
 
+  def test_elements_returns_data_source_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["DataSourceCollection"])
+
   def test_valid_unique_uris_succeeds(self):
     xml_string = """
       <DataSourceCollection>
@@ -7683,12 +7762,23 @@ class NotEmptyUniqueDataSourceUrisTest(absltest.TestCase):
         ],
     )
 
+  def test_election_rules_include_not_empty_unique_data_source_uris(self):
+    self.assertIn(
+        election_rules.NotEmptyUniqueDataSourceUris,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class UniqueDataSourceDisplayNamesTest(absltest.TestCase):
 
   def setUp(self):
     super(UniqueDataSourceDisplayNamesTest, self).setUp()
     self.validator = election_rules.UniqueDataSourceDisplayNames()
+
+  def test_elements_returns_data_source_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["DataSourceCollection"])
 
   def test_valid_unique_display_names_succeeds(self):
     xml_string = """
@@ -7766,6 +7856,12 @@ class UniqueDataSourceDisplayNamesTest(absltest.TestCase):
             "DataSource ds-fake-1 has a DisplayName element without text.",
             "DataSource ds-fake-2 has a DisplayName element without text.",
         ],
+    )
+
+  def test_election_rules_include_unique_data_source_display_names(self):
+    self.assertIn(
+        election_rules.UniqueDataSourceDisplayNames,
+        election_rules.ELECTION_RULES,
     )
 
 
@@ -7853,12 +7949,23 @@ class UniqueDataSourceLanguagesTest(absltest.TestCase):
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(context.exception.log_entry[0].elements, [duplicate_uri])
 
+  def test_election_rules_include_unique_data_source_languages(self):
+    self.assertIn(
+        election_rules.UniqueDataSourceLanguages,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class LimitAttributionRecursionTest(absltest.TestCase):
 
   def setUp(self):
     super(LimitAttributionRecursionTest, self).setUp()
     self.validator = election_rules.AttributionDepthLimit()
+
+  def test_elements_returns_results_reporting_stage(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ResultsReportingStage"])
 
   def test_nesting_depth_one_succeeds(self):
     xml_string = """
@@ -7923,8 +8030,23 @@ class LimitAttributionRecursionTest(absltest.TestCase):
         " exceeding the limit of 3.",
     )
 
+  def test_election_rules_include_attribution_depth_limit(self):
+    self.assertIn(
+        election_rules.AttributionDepthLimit,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class AttributionCyclesValidationTest(absltest.TestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.validator = election_rules.AttributionContainsNoCycles()
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_cycle_points_at_attributions_in_the_cycle(self):
     xml_string = """
@@ -7945,10 +8067,10 @@ class AttributionCyclesValidationTest(absltest.TestCase):
       </ElectionReport>
     """
     tree = etree.fromstring(xml_string)
-    validator = election_rules.AttributionContainsNoCycles(tree)
+    self.validator.election_tree = tree
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
 
     attributions = tree.findall(".//Attribution")
     self.assertEqual(
@@ -7971,11 +8093,9 @@ class AttributionCyclesValidationTest(absltest.TestCase):
         </ResultsReportingStageCollection>
       </ElectionReport>
     """
-    tree = etree.fromstring(xml_string)
+    self.validator.election_tree = etree.fromstring(xml_string)
 
-    validator = election_rules.AttributionContainsNoCycles(tree)
-
-    validator.check()
+    self.validator.check()
 
   def test_direct_cycle_fails(self):
     xml_string = """
@@ -7992,12 +8112,10 @@ class AttributionCyclesValidationTest(absltest.TestCase):
         </ResultsReportingStageCollection>
       </ElectionReport>
     """
-    tree = etree.fromstring(xml_string)
-
-    validator = election_rules.AttributionContainsNoCycles(tree)
+    self.validator.election_tree = etree.fromstring(xml_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Cycle detected in Attribution: ds1 -> ds1",
@@ -8021,12 +8139,10 @@ class AttributionCyclesValidationTest(absltest.TestCase):
         </ResultsReportingStageCollection>
       </ElectionReport>
     """
-    tree = etree.fromstring(xml_string)
-
-    validator = election_rules.AttributionContainsNoCycles(tree)
+    self.validator.election_tree = etree.fromstring(xml_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Cycle detected in Attribution: ds1 -> ds2 -> ds1",
@@ -8053,12 +8169,10 @@ class AttributionCyclesValidationTest(absltest.TestCase):
         </ResultsReportingStageCollection>
       </ElectionReport>
     """
-    tree = etree.fromstring(xml_string)
-
-    validator = election_rules.AttributionContainsNoCycles(tree)
+    self.validator.election_tree = etree.fromstring(xml_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Cycle detected in Attribution: ds1 -> ds2 -> ds1",
@@ -8085,12 +8199,10 @@ class AttributionCyclesValidationTest(absltest.TestCase):
         </ResultsReportingStageCollection>
       </ElectionReport>
     """
-    tree = etree.fromstring(xml_string)
-
-    validator = election_rules.AttributionContainsNoCycles(tree)
+    self.validator.election_tree = etree.fromstring(xml_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Cycle detected in Attribution: ds1 -> ds2 -> ds3 -> ds1",
@@ -8120,12 +8232,10 @@ class AttributionCyclesValidationTest(absltest.TestCase):
         </ResultsReportingStageCollection>
       </ElectionReport>
     """
-    tree = etree.fromstring(xml_string)
-
-    validator = election_rules.AttributionContainsNoCycles(tree)
+    self.validator.election_tree = etree.fromstring(xml_string)
 
     with self.assertRaises(loggers.ElectionError) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertLen(context.exception.log_entry, 2)
     messages = {entry.message for entry in context.exception.log_entry}
@@ -8137,6 +8247,12 @@ class AttributionCyclesValidationTest(absltest.TestCase):
         },
     )
 
+  def test_election_rules_include_attribution_contains_no_cycles(self):
+    self.assertIn(
+        election_rules.AttributionContainsNoCycles,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ValidateSpecialBallotSelectionCountedInTotalTest(parameterized.TestCase):
 
@@ -8144,6 +8260,19 @@ class ValidateSpecialBallotSelectionCountedInTotalTest(parameterized.TestCase):
     super(ValidateSpecialBallotSelectionCountedInTotalTest, self).setUp()
     self.validator = (
         election_rules.ValidateSpecialBallotSelectionCountedInTotal()
+    )
+
+  def test_elements_returns_special_ballot_selections(self):
+    elements = self.validator.elements()
+
+    self.assertCountEqual(
+        elements,
+        [
+            "BlankBallotSelection",
+            "NullBallotSelection",
+            "NoneOfTheAboveBallotSelection",
+            "AggregateBallotSelection",
+        ],
     )
 
   @parameterized.parameters(
@@ -8205,6 +8334,12 @@ class ValidateSpecialBallotSelectionCountedInTotalTest(parameterized.TestCase):
         "AggregateBallotSelection must not have CountedInTotal set.",
     )
 
+  def test_election_rules_include_special_selection_counted_in_total(self):
+    self.assertIn(
+        election_rules.ValidateSpecialBallotSelectionCountedInTotal,
+        election_rules.ELECTION_RULES,
+    )
+
 
 class ValidateIncludeInAggregationBallotSelectionsTest(parameterized.TestCase):
 
@@ -8213,6 +8348,11 @@ class ValidateIncludeInAggregationBallotSelectionsTest(parameterized.TestCase):
     self.validator = (
         election_rules.ValidateIncludeInAggregationBallotSelections()
     )
+
+  def test_elements_returns_candidate_and_party_contests(self):
+    elements = self.validator.elements()
+
+    self.assertCountEqual(elements, ["CandidateContest", "PartyContest"])
 
   @parameterized.parameters(
       ("CandidateContest", "CandidateSelection"),
@@ -8706,6 +8846,12 @@ class ValidateIncludeInAggregationBallotSelectionsTest(parameterized.TestCase):
     """
 
     self.validator.check(etree.fromstring(contest))
+
+  def test_election_rules_include_validate_include_in_aggregation(self):
+    self.assertIn(
+        election_rules.ValidateIncludeInAggregationBallotSelections,
+        election_rules.ELECTION_RULES,
+    )
 
 
 if __name__ == "__main__":
