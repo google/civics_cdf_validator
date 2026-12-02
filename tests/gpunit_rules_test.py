@@ -296,6 +296,13 @@ class GpUnitOcdIdValidatorTest(absltest.TestCase):
 
 class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
 
+  def setUp(self):
+    super().setUp()
+    self.extractor = gpunit_rules.OcdIdsExtractor(
+        country_code=_US_COUNTRY_CODE,
+        local_file=None,
+    )
+
   def _missing_cache_directory(self) -> str:
     """Returns a path inside a temp directory that does not exist yet."""
     return os.path.join(self.create_tempdir().full_path, "cache")
@@ -310,10 +317,9 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
     local_filepath = self.create_tempfile(
         content="id\nocdid1\nocdid2\n"
     ).full_path
-    extractor = gpunit_rules.OcdIdsExtractor()
-    extractor.local_file = local_filepath
+    self.extractor.local_file = local_filepath
 
-    actual_ocd_ids = extractor.extract()
+    actual_ocd_ids = self.extractor.extract()
 
     self.assertEqual(actual_ocd_ids, {"ocdid1", "ocdid2"})
 
@@ -329,20 +335,12 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
     cache_directory = self.create_tempdir().full_path
     config = generate_config(_US_COUNTRY_CODE, cache_directory)
     write_file(config.local_filepath, csv_data)
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
 
-    actual = extractor._read_csv([config])
+    actual = self.extractor._read_csv([config])
 
     self.assertEqual(actual, expected)
 
   def test_download_data_downloads_from_github(self):
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
     cache_directory = self.create_tempdir().full_path
     config = generate_config(_US_COUNTRY_CODE, cache_directory)
     response = _FakeResponse([b"id\nocd-division/country:us\n"])
@@ -350,7 +348,7 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
     with mock.patch.object(
         gpunit_rules.requests, "get", autospec=True, return_value=response
     ) as mock_get:
-      extractor._download_data([config])
+      self.extractor._download_data([config])
 
     mock_get.assert_called_once_with(config.github_raw_url)
     self.assertTrue(os.path.exists(config.local_filepath))
@@ -374,23 +372,14 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
       ),
   ])
   def test_generate_configs_returns_expected(self, country_code, expected):
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=country_code,
-        local_file=None,
-    )
-
-    actual = extractor._generate_configs(country_code, _CACHE_DIRECTORY)
+    actual = self.extractor._generate_configs(country_code, _CACHE_DIRECTORY)
 
     self.assertEqual(actual, expected)
 
   def test_check_cache_freshness_missing_file_returns_config(self):
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
     config = generate_config(_US_COUNTRY_CODE, self.create_tempdir().full_path)
 
-    actual = extractor._check_cache_freshness([config])
+    actual = self.extractor._check_cache_freshness([config])
 
     self.assertEqual(actual, [config])
 
@@ -401,10 +390,6 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
   def test_check_cache_freshness_returns_expected(
       self, rewind_in_minutes, is_stale
   ):
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
     config = generate_config(_US_COUNTRY_CODE, self.create_tempdir().full_path)
     write_file(config.local_filepath, "id\n")
     modification_timestamp = rewind_clock(rewind_in_minutes)
@@ -412,7 +397,7 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
         config.local_filepath, (modification_timestamp, modification_timestamp)
     )
 
-    actual = extractor._check_cache_freshness([config])
+    actual = self.extractor._check_cache_freshness([config])
 
     self.assertEqual(actual, [config] if is_stale else [])
 
@@ -430,10 +415,6 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
         github_raw_url="http://www.fake.com/country-us.csv",
         local_filepath=f"{cache_directory}/country-us.csv",
     )
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
     response = _FakeResponse([
         b"id\n",
         b"ocd-division/country:us/state:fake\n",
@@ -442,7 +423,7 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
     with mock.patch.object(
         gpunit_rules.requests, "get", autospec=True, return_value=response
     ):
-      extractor._download_data([config])
+      self.extractor._download_data([config])
 
     with open(config.local_filepath, encoding="utf-8") as cache_file:
       cache_content = cache_file.read()
@@ -459,10 +440,6 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
   def test_check_cache_freshness_at_one_hour_boundary_returns_expected(
       self, age_in_seconds, is_stale
   ):
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
     config = generate_config(_US_COUNTRY_CODE, self.create_tempdir().full_path)
     write_file(config.local_filepath, "id\n")
     now_timestamp = datetime.datetime.now(datetime.timezone.utc).timestamp()
@@ -471,32 +448,24 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
         config.local_filepath, (modification_timestamp, modification_timestamp)
     )
 
-    actual = extractor._check_cache_freshness([config])
+    actual = self.extractor._check_cache_freshness([config])
 
     self.assertEqual(actual, [config] if is_stale else [])
 
   def test_create_cache_directory_exists_does_not_create(self):
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
     cache_directory = self.create_tempdir().full_path
 
     with mock.patch.object(
         gpunit_rules.os, "makedirs", autospec=True
     ) as mock_makedirs:
-      extractor._create_cache(cache_directory)
+      self.extractor._create_cache(cache_directory)
 
     mock_makedirs.assert_not_called()
 
   def test_create_cache_directory_missing_creates(self):
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
     cache_directory = self._missing_cache_directory()
 
-    extractor._create_cache(cache_directory)
+    self.extractor._create_cache(cache_directory)
 
     self.assertTrue(os.path.isdir(cache_directory))
 
@@ -504,15 +473,12 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
     local_filepath = self.create_tempfile(
         content="id\nocd-division/country:us\n"
     ).full_path
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=local_filepath,
-    )
+    self.extractor.local_file = local_filepath
 
     with mock.patch.object(
         gpunit_rules.os.path, "expanduser", autospec=True
     ) as mock_expanduser:
-      actual = extractor._get_ocd_data()
+      actual = self.extractor._get_ocd_data()
 
     mock_expanduser.assert_not_called()
     self.assertEqual(actual, {"ocd-division/country:us"})
@@ -698,10 +664,6 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
         github_raw_url="http://www.fake.com/country-us.csv",
         local_filepath=f"{cache_directory}/country-us.csv",
     )
-    extractor = gpunit_rules.OcdIdsExtractor(
-        country_code=_US_COUNTRY_CODE,
-        local_file=None,
-    )
     response = _FakeResponse(
         error=gpunit_rules.requests.HTTPError("500 Server Error")
     )
@@ -710,7 +672,7 @@ class OcdIdsExtractorTest(parameterized.TestCase, absltest.TestCase):
         gpunit_rules.requests, "get", autospec=True, return_value=response
     ):
       with self.assertRaises(gpunit_rules.requests.HTTPError):
-        extractor._download_data([config])
+        self.extractor._download_data([config])
 
     self.assertFalse(os.path.exists(config.local_filepath))
     self.assertFalse(

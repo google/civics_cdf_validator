@@ -79,22 +79,24 @@ class SchemaHandlerTest(absltest.TestCase):
 
 class BaseRuleTest(absltest.TestCase):
 
+  def setUp(self):
+    super().setUp()
+    self.validator = _FakeOptionRule()
+
   def test_set_option_existing_attribute_sets_value(self):
-    validator = _FakeOptionRule()
     option = base.RuleOption("fake_option", "fake-value")
 
-    validator.set_option(option)
+    self.validator.set_option(option)
 
-    self.assertEqual(validator.fake_option, "fake-value")
+    self.assertEqual(self.validator.fake_option, "fake-value")
 
   def test_set_option_unknown_attribute_raises_election_exception(self):
-    validator = _FakeOptionRule()
     option = base.RuleOption("unknown_option", "fake-value")
 
     with self.assertRaises(loggers.ElectionException) as context:
-      validator.set_option(option)
+      self.validator.set_option(option)
 
-    self.assertFalse(hasattr(validator, "unknown_option"))
+    self.assertFalse(hasattr(self.validator, "unknown_option"))
     self.assertIsInstance(context.exception, loggers.ElectionException)
 
   def test_get_all_subtypes_returns_subtypes_at_any_depth(self):
@@ -254,7 +256,7 @@ class DateRuleTest(absltest.TestCase):
 
   def setUp(self):
     super(DateRuleTest, self).setUp()
-    self.date_validator = base.DateRule()
+    self.validator = base.DateRule()
     self.today = datetime.datetime.now(datetime.timezone.utc).date()
     self.today_partial_date = base.PartialDate(
         self.today.year, self.today.month, self.today.day
@@ -278,42 +280,27 @@ class DateRuleTest(absltest.TestCase):
     start_date = self.today + datetime.timedelta(days=1)
     end_date = self.today + datetime.timedelta(days=2)
 
-    validator_with_values = base.DateRule()
-    validator_with_values.start_elem = start_elem
-    validator_with_values.start_date = start_date
-    validator_with_values.end_elem = end_elem
-    validator_with_values.end_date = end_date
-    validator_with_values.error_log = ["This is no longer empty"]
+    self.validator.start_elem = start_elem
+    self.validator.start_date = start_date
+    self.validator.end_elem = end_elem
+    self.validator.end_date = end_date
+    self.validator.error_log = ["This is no longer empty"]
 
     fresh_validator = base.DateRule()
 
-    self.assertNotEqual(
-        validator_with_values.start_elem, fresh_validator.start_elem
-    )
-    self.assertNotEqual(
-        validator_with_values.start_date, fresh_validator.start_date
-    )
-    self.assertNotEqual(
-        validator_with_values.end_elem, fresh_validator.end_elem
-    )
-    self.assertNotEqual(
-        validator_with_values.end_date, fresh_validator.end_date
-    )
-    self.assertNotEqual(
-        validator_with_values.error_log, fresh_validator.error_log
-    )
+    self.assertNotEqual(self.validator.start_elem, fresh_validator.start_elem)
+    self.assertNotEqual(self.validator.start_date, fresh_validator.start_date)
+    self.assertNotEqual(self.validator.end_elem, fresh_validator.end_elem)
+    self.assertNotEqual(self.validator.end_date, fresh_validator.end_date)
+    self.assertNotEqual(self.validator.error_log, fresh_validator.error_log)
 
-    validator_with_values.reset_instance_vars()
+    self.validator.reset_instance_vars()
 
-    self.assertEqual(
-        validator_with_values.start_elem, fresh_validator.start_elem
-    )
-    self.assertEqual(
-        validator_with_values.start_date, fresh_validator.start_date
-    )
-    self.assertEqual(validator_with_values.end_elem, fresh_validator.end_elem)
-    self.assertEqual(validator_with_values.end_date, fresh_validator.end_date)
-    self.assertEqual(validator_with_values.error_log, fresh_validator.error_log)
+    self.assertEqual(self.validator.start_elem, fresh_validator.start_elem)
+    self.assertEqual(self.validator.start_date, fresh_validator.start_date)
+    self.assertEqual(self.validator.end_elem, fresh_validator.end_elem)
+    self.assertEqual(self.validator.end_date, fresh_validator.end_date)
+    self.assertEqual(self.validator.error_log, fresh_validator.error_log)
 
   # gather_dates tests
   def test_gather_dates_sets_start_and_end_dates(self):
@@ -324,13 +311,13 @@ class DateRuleTest(absltest.TestCase):
     </Election>
     """
     election = etree.fromstring(election_string)
-    self.date_validator.gather_dates(election)
-    self.assertEqual(self.date_validator.start_date.day, 20)
-    self.assertEqual(self.date_validator.start_date.month, 12)
-    self.assertEqual(self.date_validator.start_date.year, 2021)
-    self.assertEqual(self.date_validator.end_date.month, 12)
-    self.assertEqual(self.date_validator.end_date.year, 2021)
-    self.assertEqual(self.date_validator.end_date.day, 22)
+    self.validator.gather_dates(election)
+    self.assertEqual(self.validator.start_date.day, 20)
+    self.assertEqual(self.validator.start_date.month, 12)
+    self.assertEqual(self.validator.start_date.year, 2021)
+    self.assertEqual(self.validator.end_date.month, 12)
+    self.assertEqual(self.validator.end_date.year, 2021)
+    self.assertEqual(self.validator.end_date.day, 22)
 
   def test_invalid_date_formats_raises_error(self):
     election_string = """
@@ -341,7 +328,7 @@ class DateRuleTest(absltest.TestCase):
     """
     election = etree.fromstring(election_string)
     with self.assertRaises(loggers.ElectionError) as context:
-      self.date_validator.gather_dates(election)
+      self.validator.gather_dates(election)
     self.assertEqual(
         context.exception.log_entry[0].message,
         "The StartDate text should be of the formats: yyyy-mm-dd, or yyyy,"
@@ -355,27 +342,27 @@ class DateRuleTest(absltest.TestCase):
 
   def test_gather_dates_missing_elements_remains_none(self):
     election_string = "<Election></Election>"
-    self.date_validator.gather_dates(etree.fromstring(election_string))
-    self.assertIsNone(self.date_validator.start_date)
-    self.assertIsNone(self.date_validator.start_elem)
-    self.assertIsNone(self.date_validator.end_date)
-    self.assertIsNone(self.date_validator.end_elem)
+    self.validator.gather_dates(etree.fromstring(election_string))
+    self.assertIsNone(self.validator.start_date)
+    self.assertIsNone(self.validator.start_elem)
+    self.assertIsNone(self.validator.end_date)
+    self.assertIsNone(self.validator.end_elem)
 
   # check_for_date_not_in_past tests
   def test_future_date_does_not_log_error(self):
     tomorrow = self.today + datetime.timedelta(days=1)
     future_date = base.PartialDate(tomorrow.year, tomorrow.month, tomorrow.day)
-    self.date_validator.check_for_date_not_in_past(future_date, None)
+    self.validator.check_for_date_not_in_past(future_date, None)
 
-    self.assertEmpty(self.date_validator.error_log)
+    self.assertEmpty(self.validator.error_log)
 
   def test_past_date_logs_error(self):
     past_date = base.PartialDate(2012, 1)
     date_elem = etree.fromstring("<StartDate>2012-01</StartDate>")
-    self.date_validator.check_for_date_not_in_past(past_date, date_elem)
-    self.assertLen(self.date_validator.error_log, 1)
+    self.validator.check_for_date_not_in_past(past_date, date_elem)
+    self.assertLen(self.validator.error_log, 1)
     self.assertEqual(
-        self.date_validator.error_log[0].message,
+        self.validator.error_log[0].message,
         "The date 2012-01 is in the past.",
     )
 
@@ -385,29 +372,29 @@ class DateRuleTest(absltest.TestCase):
     date_elem = etree.fromstring("<DateOfBirth>1975-01-01</DateOfBirth>")
     date = base.PartialDate.init_partial_date(date_elem.text)
 
-    self.date_validator.check_for_date_in_past(date, date_elem)
-    self.assertEmpty(self.date_validator.error_log)
+    self.validator.check_for_date_in_past(date, date_elem)
+    self.assertEmpty(self.validator.error_log)
 
   @freezegun.freeze_time("2023-01-01")
   def test_future_date_logs_error(self):
     date_elem = etree.fromstring("<DateOfBirth>2100-01-01</DateOfBirth>")
     date = base.PartialDate.init_partial_date(date_elem.text)
 
-    self.date_validator.check_for_date_in_past(date, date_elem)
-    self.assertLen(self.date_validator.error_log, 1)
+    self.validator.check_for_date_in_past(date, date_elem)
+    self.assertLen(self.validator.error_log, 1)
     self.assertEqual(
-        self.date_validator.error_log[0].message,
+        self.validator.error_log[0].message,
         "The date 2100-01-01 is not in the past.",
     )
 
   # check_end_after_start tests
   def test_end_after_start_does_not_log_error(self):
-    self.date_validator.start_date = self.today_partial_date
-    self.date_validator.end_date = self.date_validator.start_date
-    self.date_validator.end_date.day = self.date_validator.start_date.day + 1
-    self.date_validator.check_end_after_start()
+    self.validator.start_date = self.today_partial_date
+    self.validator.end_date = self.validator.start_date
+    self.validator.end_date.day = self.validator.start_date.day + 1
+    self.validator.check_end_after_start()
 
-    self.assertEmpty(self.date_validator.error_log)
+    self.assertEmpty(self.validator.error_log)
 
   def test_end_before_start_logs_error(self):
     election_string = """
@@ -417,12 +404,12 @@ class DateRuleTest(absltest.TestCase):
     </Election>
     """
     election = etree.fromstring(election_string)
-    self.date_validator.gather_dates(election)
-    self.date_validator.check_end_after_start()
-    self.assertLen(self.date_validator.error_log, 1)
+    self.validator.gather_dates(election)
+    self.validator.check_end_after_start()
+    self.assertLen(self.validator.error_log, 1)
     self.assertIn(
         "The end date must be the same or after the start date.",
-        self.date_validator.error_log[0].message,
+        self.validator.error_log[0].message,
     )
 
 
@@ -943,9 +930,9 @@ class RulesRegistryTest(absltest.TestCase):
     self.assertNotIn("Person (Total", output)
 
   def test_count_stats_without_election_tree_prints_nothing(self):
-    registry = base.RulesRegistry("test.xml", "schema.xsd", [], {}, None)
+    self.registry.election_tree = None
 
-    output = self._capture_output(registry.count_stats)
+    output = self._capture_output(self.registry.count_stats)
 
     self.assertEmpty(output)
 
