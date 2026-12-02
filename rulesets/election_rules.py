@@ -794,12 +794,7 @@ class OfficeHasjurisdictionSameAsElectoralDistrict(base.BaseRule):
     return ["Office"]
 
   def check(self, element: etree._Element) -> None:
-    jurisdiction_values = rule_util.get_entity_info_for_value_type(
-        element, "jurisdiction-id"
-    )
-    jurisdiction_values = [
-        j_id.strip() for j_id in jurisdiction_values if j_id.strip()
-    ]
+    jurisdiction_values = rule_util.get_office_jurisdiction_ids(element)
     if not jurisdiction_values or len(jurisdiction_values) > 1:
       return
 

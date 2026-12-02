@@ -1611,6 +1611,47 @@ class UniqueStartDatesForOfficeRoleAndJurisdictionTest(absltest.TestCase):
         ),
     )
 
+  def test_jurisdiction_id_and_role_elements_take_precedence_warns(self):
+    office_collection = etree.fromstring("""
+      <OfficeCollection>
+        <Office>
+          <JurisdictionId>ru-gpu1</JurisdictionId>
+          <Role>upper house</Role>
+          <Term>
+            <StartDate>2020-01-01</StartDate>
+          </Term>
+        </Office>
+        <Office>
+          <JurisdictionId>ru-gpu2</JurisdictionId>
+          <Role>lower house</Role>
+          <Term>
+            <StartDate>2020-01-02</StartDate>
+          </Term>
+        </Office>
+        <Office>
+          <JurisdictionId>ru-gpu2</JurisdictionId>
+          <Role>lower house</Role>
+          <Term>
+            <StartDate>2020-01-02</StartDate>
+          </Term>
+          <AdditionalData type="jurisdiction-id">ru-gpu3</AdditionalData>
+          <AdditionalData type="office-role">upper house</AdditionalData>
+        </Office>
+      </OfficeCollection>
+    """)
+
+    with self.assertRaises(loggers.ElectionWarning) as context:
+      self.validator.check(office_collection)
+
+    self.assertEqual(
+        context.exception.log_entry[0].message,
+        (
+            "Only one unique StartDate found for each "
+            "jurisdiction-id: ru-gpu2 and office-role: lower house. "
+            "2020-01-02 appears 2 times."
+        ),
+    )
+
   def test_allows_duplicates_as_long_as_duplicated_date_is_not_only_date_succeeds(
       self,
   ):

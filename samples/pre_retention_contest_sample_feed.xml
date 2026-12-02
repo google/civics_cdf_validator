@@ -196,14 +196,10 @@
           <OtherType>stable</OtherType>
           <Value>off-20006</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0002</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <IsPartisan>false</IsPartisan>
+      <JurisdictionId>ru-0002</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Justice of the Supreme Court of Virginia</Text>

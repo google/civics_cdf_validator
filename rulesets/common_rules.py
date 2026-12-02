@@ -1295,34 +1295,6 @@ class ValidURIAnnotation(base.BaseRule):
       self.check_url(uri, annotation, platform)
 
 
-class OfficesHaveJurisdictionID(base.BaseRule):
-  """Each office must have a jurisdiction-id."""
-
-  def elements(self) -> list[str]:
-    return ["Office"]
-
-  def check(self, element: etree._Element) -> None:
-    jurisdiction_values = []
-    post_office_split_jurisdiction_element = element.find("JurisdictionId")
-    if rule_util.element_has_text(post_office_split_jurisdiction_element):
-      jurisdiction_values.append(post_office_split_jurisdiction_element.text)
-    else:
-      jurisdiction_values = rule_util.get_entity_info_for_value_type(
-          element, "jurisdiction-id"
-      )
-
-    jurisdiction_values = [j_id for j_id in jurisdiction_values if j_id.strip()]
-    if not jurisdiction_values:
-      raise loggers.ElectionError.from_message(
-          "Office is missing a jurisdiction ID.", [element]
-      )
-    if len(jurisdiction_values) > 1:
-      raise loggers.ElectionError.from_message(
-          "Office has more than one jurisdiction ID.",
-          [element],
-      )
-
-
 class ValidJurisdictionID(base.ValidReferenceRule):
   """Each jurisdiction id should refer to a valid GpUnit."""
 
@@ -2077,7 +2049,6 @@ COMMON_RULES = (
     MissingStableIds,
     MultipleInternationalizedTextWithSameLanguageCode,
     NonExecutiveOfficeShouldHaveGovernmentBody,
-    OfficesHaveJurisdictionID,
     OfficesHaveValidOfficeRole,
     OnlyOneCandidateImagePerPerson,
     OptionalAndEmpty,

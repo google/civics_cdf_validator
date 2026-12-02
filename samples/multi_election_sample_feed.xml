@@ -681,13 +681,9 @@
           <OtherType>stable</OtherType>
           <Value>off-1</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-united-states</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-united-states</JurisdictionId>
       <Level>country</Level>
       <Name>
         <Text language="en">President of the United States</Text>
@@ -706,14 +702,10 @@
           <OtherType>stable</OtherType>
           <Value>off-2</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-delaware</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2020-10-10</FilingDeadline>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-delaware</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Governor of Delaware</Text>

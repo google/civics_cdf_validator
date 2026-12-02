@@ -671,6 +671,62 @@ class GetExternalIDValuesTest(parameterized.TestCase):
     self.assertEqual(elements, ["hi", "there"])
 
 
+class GetOfficeJurisdictionIdsTest(absltest.TestCase):
+
+  def test_returns_jurisdiction_id_element_over_legacy_values(self):
+    office = etree.fromstring("""
+      <Office>
+        <ExternalIdentifiers>
+          <ExternalIdentifier>
+            <Type>other</Type>
+            <OtherType>jurisdiction-id</OtherType>
+            <Value>gp-legacy</Value>
+          </ExternalIdentifier>
+        </ExternalIdentifiers>
+        <JurisdictionId> gp-fake </JurisdictionId>
+        <AdditionalData type="jurisdiction-id">gp-additional</AdditionalData>
+      </Office>
+    """)
+
+    self.assertEqual(rule_util.get_office_jurisdiction_ids(office), ["gp-fake"])
+
+  def test_falls_back_to_legacy_values_without_jurisdiction_id_element(self):
+    office = etree.fromstring("""
+      <Office>
+        <ExternalIdentifiers>
+          <ExternalIdentifier>
+            <Type>other</Type>
+            <OtherType>jurisdiction-id</OtherType>
+            <Value> gp-external </Value>
+          </ExternalIdentifier>
+        </ExternalIdentifiers>
+        <AdditionalData type="jurisdiction-id">gp-additional</AdditionalData>
+      </Office>
+    """)
+
+    self.assertEqual(
+        rule_util.get_office_jurisdiction_ids(office),
+        ["gp-additional", "gp-external"],
+    )
+
+  def test_falls_back_to_legacy_values_for_blank_jurisdiction_id_element(self):
+    office = etree.fromstring("""
+      <Office>
+        <JurisdictionId>   </JurisdictionId>
+        <AdditionalData type="jurisdiction-id">gp-additional</AdditionalData>
+      </Office>
+    """)
+
+    self.assertEqual(
+        rule_util.get_office_jurisdiction_ids(office), ["gp-additional"]
+    )
+
+  def test_returns_empty_list_without_jurisdiction(self):
+    office = etree.fromstring("<Office></Office>")
+
+    self.assertEmpty(rule_util.get_office_jurisdiction_ids(office))
+
+
 class GetLanguageToTextMapTest(absltest.TestCase):
 
   def test_get_language_to_text_map_groups_text_by_language(self):

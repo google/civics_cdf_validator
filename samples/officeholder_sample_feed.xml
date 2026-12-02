@@ -84,6 +84,7 @@
         </ExternalIdentifier>
       </ExternalIdentifiers>
       <GovernmentBodyIds>gb-0</GovernmentBodyIds>
+      <JurisdictionId>ru-gpu0</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">United States Senator</Text>
@@ -94,7 +95,6 @@
       <Term>
         <StartDate>2019-01</StartDate>
       </Term>
-      <AdditionalData type="jurisdiction-id">ru-gpu0</AdditionalData>
     </Office>
     <Office objectId="off-1">
       <ContactInformation language="en">
@@ -118,6 +118,7 @@
           <Value>off-1</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
+      <JurisdictionId>ru-gpu1</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">United States Senator</Text>
@@ -128,7 +129,6 @@
       <Term>
         <StartDate>2019-01-02</StartDate>
       </Term>
-      <AdditionalData type="jurisdiction-id">ru-gpu1</AdditionalData>
       <AdditionalData type="government-body">United States Senate</AdditionalData>
       <AdditionalData type="office-level">Country</AdditionalData>
     </Office>

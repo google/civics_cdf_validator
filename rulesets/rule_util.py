@@ -117,6 +117,29 @@ def get_entity_info_for_value_type(
   return info_collection
 
 
+def get_office_jurisdiction_ids(office: etree._Element) -> list[str]:
+  """Returns the jurisdiction IDs of an office.
+
+  Uses the JurisdictionId element when it has a value. Otherwise falls back to
+  the deprecated jurisdiction-id AdditionalData and external identifiers.
+
+  Args:
+    office: The Office element.
+
+  Returns:
+    The non-empty jurisdiction IDs of the office, stripped of whitespace.
+  """
+  jurisdiction_id_element = office.find("JurisdictionId")
+  if element_has_text(jurisdiction_id_element):
+    return [jurisdiction_id_element.text.strip()]
+  jurisdiction_ids = get_entity_info_for_value_type(office, "jurisdiction-id")
+  return [
+      jurisdiction_id.strip()
+      for jurisdiction_id in jurisdiction_ids
+      if jurisdiction_id.strip()
+  ]
+
+
 def get_language_to_text_map(
     element: etree._Element | None,
 ) -> dict[str, list[str]]:

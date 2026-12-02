@@ -3295,6 +3295,53 @@ class OfficeHasjurisdictionSameAsElectoralDistrictTest(absltest.TestCase):
 
     self.validator.check(element)
 
+  def test_jurisdiction_id_element_matches_electoral_district_succeeds(self):
+    test_string = """
+          <Office objectId="off-fake">
+            <ElectoralDistrictId>gp-fake</ElectoralDistrictId>
+            <JurisdictionId>gp-fake</JurisdictionId>
+          </Office>
+        """
+    element = etree.fromstring(test_string)
+
+    self.validator.check(element)
+
+  def test_jurisdiction_id_element_differs_from_electoral_district_raises_info(
+      self,
+  ):
+    test_string = """
+          <Office objectId="off-fake">
+            <ElectoralDistrictId>gp-fake-1</ElectoralDistrictId>
+            <JurisdictionId>gp-fake-2</JurisdictionId>
+          </Office>
+        """
+    element = etree.fromstring(test_string)
+
+    with self.assertRaises(loggers.ElectionInfo) as context:
+      self.validator.check(element)
+    self.assertEqual(
+        context.exception.log_entry[0].message,
+        "Office has electoral district different from jurisdiction.",
+    )
+
+  def test_jurisdiction_id_element_takes_precedence_over_external_id_succeeds(
+      self,
+  ):
+    test_string = """
+          <Office objectId="off-fake">
+            <ElectoralDistrictId>gp-fake-1</ElectoralDistrictId>
+            <ExternalIdentifier>
+              <Type>other</Type>
+              <OtherType>jurisdiction-id</OtherType>
+              <Value>gp-fake-2</Value>
+            </ExternalIdentifier>
+            <JurisdictionId>gp-fake-1</JurisdictionId>
+          </Office>
+        """
+    element = etree.fromstring(test_string)
+
+    self.validator.check(element)
+
   def test_election_rules_include_office_jurisdiction_same_as_district(self):
     self.assertIn(
         election_rules.OfficeHasjurisdictionSameAsElectoralDistrict,

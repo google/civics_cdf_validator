@@ -116,15 +116,11 @@
         </ExternalIdentifier>
         <ExternalIdentifier>
           <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-ml-999</Value>
-        </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
           <OtherType>governmental-body</OtherType>
           <Value>National Assembly of the Republic of Mali</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
+      <JurisdictionId>ru-ml-999</JurisdictionId>
       <Level>country</Level>
       <Name>
         <Text language="en">
@@ -147,15 +143,11 @@
         </ExternalIdentifier>
         <ExternalIdentifier>
           <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-ml-999</Value>
-        </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
           <OtherType>governmental-body</OtherType>
           <Value>President of the Republic of Mali</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
+      <JurisdictionId>ru-ml-999</JurisdictionId>
       <Level>country</Level>
       <Name>
         <Text language="en">

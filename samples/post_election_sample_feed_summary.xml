@@ -1524,14 +1524,10 @@
           <OtherType>stable</OtherType>
           <Value>off-9999a</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0002</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0002</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">President</Text>
@@ -1550,14 +1546,10 @@
           <OtherType>stable</OtherType>
           <Value>off-9999b</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0002</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0002</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Vice President</Text>
@@ -1576,14 +1568,10 @@
           <OtherType>stable</OtherType>
           <Value>off-0000</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0002</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0002</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Governor</Text>
@@ -1602,14 +1590,10 @@
           <OtherType>stable</OtherType>
           <Value>off-0001</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0002</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0002</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Lieutenant Governor</Text>
@@ -1628,15 +1612,11 @@
           <OtherType>stable</OtherType>
           <Value>off-20100</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0002</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <GovernmentBodyIds>gb-1</GovernmentBodyIds>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0002</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Virginia House of Delegates Member</Text>
@@ -1656,15 +1636,11 @@
           <OtherType>stable</OtherType>
           <Value>off-20262</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0103</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <GovernmentBodyIds>gb-2</GovernmentBodyIds>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0103</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Member Board of Supervisors - Scottsville</Text>
@@ -1683,15 +1659,11 @@
           <OtherType>stable</OtherType>
           <Value>off-20305</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0054</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <GovernmentBodyIds>gb-2</GovernmentBodyIds>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0054</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Member Board of Supervisors - Jack Jouett</Text>
@@ -1710,15 +1682,11 @@
           <OtherType>stable</OtherType>
           <Value>off-20350</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0030</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <GovernmentBodyIds>gb-2</GovernmentBodyIds>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0030</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Member Board of Supervisors - Samuel Miller</Text>
@@ -1737,15 +1705,11 @@
           <OtherType>stable</OtherType>
           <Value>off-20355</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0081</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <GovernmentBodyIds>gb-2</GovernmentBodyIds>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0081</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Member Board of Supervisors - Rio</Text>
@@ -1765,15 +1729,11 @@
           <OtherType>stable</OtherType>
           <Value>off-20449</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0081</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <GovernmentBodyIds>gb-3</GovernmentBodyIds>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0081</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Member School Board - Rio</Text>
@@ -1792,15 +1752,11 @@
           <OtherType>stable</OtherType>
           <Value>off-20473</Value>
         </ExternalIdentifier>
-       <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0030</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <GovernmentBodyIds>gb-3</GovernmentBodyIds>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0030</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Member School Board - Samuel Miller</Text>
@@ -1819,15 +1775,11 @@
           <OtherType>stable</OtherType>
           <Value>off-20476</Value>
         </ExternalIdentifier>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>jurisdiction-id</OtherType>
-          <Value>ru-0054</Value>
-        </ExternalIdentifier>
       </ExternalIdentifiers>
       <FilingDeadline>2013-01-01</FilingDeadline>
       <GovernmentBodyIds>gb-3</GovernmentBodyIds>
       <IsPartisan>true</IsPartisan>
+      <JurisdictionId>ru-0054</JurisdictionId>
       <Level>administrative area 1</Level>
       <Name>
         <Text language="en">Member School Board - Jack Jouett</Text>

@@ -337,8 +337,8 @@ class UniqueStartDatesForOfficeRoleAndJurisdiction(base.BaseRule):
   """Office StartDates should be unique within a certain group.
 
   Office StartDates should be unique amongst a group of Office entries
-  with the same jurisdiction-id and Role (or the deprecated office-role
-  identifier).
+  with the same JurisdictionId and Role (or the deprecated jurisdiction-id and
+  office-role identifiers).
   """
 
   def elements(self) -> list[str]:
@@ -392,9 +392,7 @@ class UniqueStartDatesForOfficeRoleAndJurisdiction(base.BaseRule):
       if office_roles:
         office_role = office_roles[0]
 
-      jurisdiction_ids = rule_util.get_entity_info_for_value_type(
-          office, "jurisdiction-id"
-      )
+      jurisdiction_ids = rule_util.get_office_jurisdiction_ids(office)
       if jurisdiction_ids:
         jurisdiction_id = jurisdiction_ids[0]
 
