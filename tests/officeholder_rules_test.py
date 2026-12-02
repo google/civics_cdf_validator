@@ -722,6 +722,17 @@ class OfficeTermDatesTest(absltest.TestCase):
 
 class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
 
+  def setUp(self):
+    super().setUp()
+    self.validator = (
+        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate()
+    )
+
+  def test_elements_returns_tree(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["tree"])
+
   def test_end_date_office_holder_raises_info(self):
     office_string = """
     <ElectionReport>
@@ -738,12 +749,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(office_string)
+    self.validator.election_tree = etree.fromstring(office_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-          election_tree
-      ).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "The officeholder mandates ended more than 60 days ago. "
@@ -779,12 +788,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(office_string)
+    self.validator.election_tree = etree.fromstring(office_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-          election_tree
-      ).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "The officeholder mandates ended more than 60 days ago. "
@@ -817,12 +824,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-          election_tree
-      ).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "The officeholder tenure end date is more than 60 days"
@@ -857,12 +862,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-          election_tree
-      ).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
         "The officeholder tenure end date is more than 60 days"
@@ -873,9 +876,7 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
         context.exception.log_entry[0].elements[0].get("objectId"), "offten0"
     )
     with self.assertRaises(loggers.ElectionInfo) as context:
-      officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-          election_tree
-      ).check()
+      self.validator.check()
     self.assertEqual(
         context.exception.log_entry[1].message,
         "The officeholder tenure end date is more than 60 days"
@@ -903,11 +904,9 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(office_string)
+    self.validator.election_tree = etree.fromstring(office_string)
 
-    officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-        election_tree
-    ).check()
+    self.validator.check()
 
   @freezegun.freeze_time("2022-01-01")
   def test_post_office_split_end_date_office_holder_succeeds(
@@ -923,11 +922,9 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
+    self.validator.election_tree = etree.fromstring(test_string)
 
-    officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-        election_tree
-    ).check()
+    self.validator.check()
 
   @freezegun.freeze_time("2022-01-01")
   def test_post_office_split_tenure_ended_exactly_sixty_days_ago_raises_person_info(
@@ -943,15 +940,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
@@ -976,15 +968,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </OfficeHolderTenureCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertLen(context.exception.log_entry, 2)
     self.assertEqual(
@@ -1021,15 +1008,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
@@ -1060,15 +1042,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
@@ -1099,14 +1076,9 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(office_string)
-    validator = (
-        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(office_string)
 
-    validator.check()
+    self.validator.check()
 
   @freezegun.freeze_time("2022-01-01")
   def test_office_term_ended_exactly_sixty_days_ago_succeeds(self):
@@ -1125,14 +1097,9 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(office_string)
-    validator = (
-        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(office_string)
 
-    validator.check()
+    self.validator.check()
 
   @freezegun.freeze_time("2022-01-01")
   def test_office_term_ended_sixty_one_days_ago_raises_info(self):
@@ -1151,15 +1118,10 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(office_string)
-    validator = (
-        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(office_string)
 
     with self.assertRaises(loggers.ElectionInfo) as context:
-      validator.check()
+      self.validator.check()
 
     self.assertLen(context.exception.log_entry, 1)
     self.assertEqual(
@@ -1180,14 +1142,15 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
       </PersonCollection>
     </ElectionReport>
     """
-    election_tree = etree.fromstring(test_string)
-    validator = (
-        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate(
-            election_tree
-        )
-    )
+    self.validator.election_tree = etree.fromstring(test_string)
 
-    validator.check()
+    self.validator.check()
+
+  def test_officeholder_rules_include_remove_person_after_end_date(self):
+    self.assertIn(
+        officeholder_rules.RemovePersonAndOfficeHolderId60DaysAfterEndDate,
+        officeholder_rules.OFFICEHOLDER_RULES,
+    )
 
 
 class UniqueStartDatesForOfficeRoleAndJurisdictionTest(absltest.TestCase):
@@ -1749,12 +1712,27 @@ class UniqueStartDatesForOfficeRoleAndJurisdictionTest(absltest.TestCase):
 
     self.validator.check(office_collection)
 
+  def test_officeholder_rules_include_unique_start_dates(self):
+    self.assertIn(
+        officeholder_rules.UniqueStartDatesForOfficeRoleAndJurisdiction,
+        officeholder_rules.OFFICEHOLDER_RULES,
+    )
+
 
 class UnreferencedEntitiesOfficeholdersTest(absltest.TestCase):
   _base_schema = etree.fromstring(b"""<?xml version="1.0" encoding="UTF-8"?>
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
     </xs:schema>
   """)
+
+  def test_elements_returns_tree(self):
+    validator = officeholder_rules.UnreferencedEntitiesOfficeholders(
+        etree.fromstring("<ElectionReport/>"), self._base_schema
+    )
+
+    elements = validator.elements()
+
+    self.assertEqual(elements, ["tree"])
 
   def test_unreferenced_top_level_gp_unit_raises_info(self):
     test_string = """
@@ -1899,6 +1877,12 @@ class UnreferencedEntitiesOfficeholdersTest(absltest.TestCase):
     officeholder_rules.UnreferencedEntitiesOfficeholders(
         etree.fromstring(test_string), etree.fromstring(schema_string)
     ).check()
+
+  def test_officeholder_rules_include_unreferenced_entities_officeholders(self):
+    self.assertIn(
+        officeholder_rules.UnreferencedEntitiesOfficeholders,
+        officeholder_rules.OFFICEHOLDER_RULES,
+    )
 
 
 if __name__ == "__main__":
