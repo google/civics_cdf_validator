@@ -15,6 +15,11 @@ class ElectoralCommissionCollectionExistsTest(absltest.TestCase):
         voter_information_rules.ElectoralCommissionCollectionExists()
     )
 
+  def test_elements_returns_election_report(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ElectionReport"])
+
   def test_election_report_without_electoral_commission_collection_fails(self):
     election_report_string = """
       <ElectionReport></ElectionReport>
@@ -36,12 +41,23 @@ class ElectoralCommissionCollectionExistsTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(election_report_string))
 
+  def test_voter_information_rules_include_commission_collection_exists(self):
+    self.assertIn(
+        voter_information_rules.ElectoralCommissionCollectionExists,
+        voter_information_rules.VOTER_INFORMATION_RULES,
+    )
+
 
 class VoterInformationCollectionExistsTest(absltest.TestCase):
 
   def setUp(self):
     super(VoterInformationCollectionExistsTest, self).setUp()
     self.validator = voter_information_rules.VoterInformationCollectionExists()
+
+  def test_elements_returns_election_report(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ElectionReport"])
 
   def test_election_report_without_voter_information_collection_warns(self):
     election_report_string = """
@@ -64,6 +80,12 @@ class VoterInformationCollectionExistsTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(election_report_string))
 
+  def test_voter_information_rules_include_information_collection_exists(self):
+    self.assertIn(
+        voter_information_rules.VoterInformationCollectionExists,
+        voter_information_rules.VOTER_INFORMATION_RULES,
+    )
+
 
 class NoExtraElectionElementsTest(absltest.TestCase):
   """Elections should not have inappropriate elements."""
@@ -71,6 +93,11 @@ class NoExtraElectionElementsTest(absltest.TestCase):
   def setUp(self):
     super(NoExtraElectionElementsTest, self).setUp()
     self.validator = voter_information_rules.NoExtraElectionElements()
+
+  def test_elements_returns_election(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Election"])
 
   def test_election_without_extra_elements_succeeds(self):
     election_report_string = """<Election></Election>"""
@@ -133,6 +160,12 @@ class NoExtraElectionElementsTest(absltest.TestCase):
         "CountStatus should not exist.",
     )
 
+  def test_voter_information_rules_include_no_extra_election_elements(self):
+    self.assertIn(
+        voter_information_rules.NoExtraElectionElements,
+        voter_information_rules.VOTER_INFORMATION_RULES,
+    )
+
 
 class WarnOnElementsNotRecommendedForElectionTest(absltest.TestCase):
   """Elections should warn on elements that are not recommended."""
@@ -142,6 +175,11 @@ class WarnOnElementsNotRecommendedForElectionTest(absltest.TestCase):
     self.validator = (
         voter_information_rules.WarnOnElementsNotRecommendedForElection()
     )
+
+  def test_elements_returns_election(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Election"])
 
   def test_election_without_contact_information_succeeds(self):
     election_report_string = """<Election></Election>"""
@@ -163,6 +201,12 @@ class WarnOnElementsNotRecommendedForElectionTest(absltest.TestCase):
         " ElectionAdministration.",
     )
 
+  def test_voter_information_rules_include_not_recommended_for_election(self):
+    self.assertIn(
+        voter_information_rules.WarnOnElementsNotRecommendedForElection,
+        voter_information_rules.VOTER_INFORMATION_RULES,
+    )
+
 
 class NoExtraElectionReportCollectionsTest(absltest.TestCase):
   """ElectionReports should not have inappropriate elements."""
@@ -170,6 +214,11 @@ class NoExtraElectionReportCollectionsTest(absltest.TestCase):
   def setUp(self):
     super(NoExtraElectionReportCollectionsTest, self).setUp()
     self.validator = voter_information_rules.NoExtraElectionReportCollections()
+
+  def test_elements_returns_election_report(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ElectionReport"])
 
   def test_election_report_without_extra_elements_succeeds(self):
     election_report_string = """<ElectionReport></ElectionReport>"""
@@ -258,6 +307,12 @@ class NoExtraElectionReportCollectionsTest(absltest.TestCase):
     self.assertEqual(
         context.exception.log_entry[0].message,
         "PersonCollection should not exist.",
+    )
+
+  def test_voter_information_rules_include_no_extra_report_collections(self):
+    self.assertIn(
+        voter_information_rules.NoExtraElectionReportCollections,
+        voter_information_rules.VOTER_INFORMATION_RULES,
     )
 
 

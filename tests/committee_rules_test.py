@@ -18,6 +18,11 @@ class CommitteeClassificationEndDateOccursAfterStartDateTest(absltest.TestCase):
     )
     self.today_date = datetime.datetime.now(datetime.timezone.utc)
 
+  def test_elements_returns_committee_classification(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["CommitteeClassification"])
+
   def test_committee_classification_with_no_dates_succeeds(self):
     committee_string = """
       <CommitteeClassification objectId="com1">
@@ -103,6 +108,12 @@ class CommitteeClassificationEndDateOccursAfterStartDateTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_committee_rules_include_classification_end_after_start_date(self):
+    self.assertIn(
+        committee_rules.CommitteeClassificationEndDateOccursAfterStartDate,
+        committee_rules.COMMITTEE_RULES,
+    )
+
 
 class AffiliationEndDateOccursAfterStartDateTest(absltest.TestCase):
 
@@ -180,12 +191,23 @@ class AffiliationEndDateOccursAfterStartDateTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_committee_rules_include_affiliation_end_after_start_date(self):
+    self.assertIn(
+        committee_rules.AffiliationEndDateOccursAfterStartDate,
+        committee_rules.COMMITTEE_RULES,
+    )
+
 
 class EinMatchesFormatTest(absltest.TestCase):
 
   def setUp(self):
     super(EinMatchesFormatTest, self).setUp()
     self.validator = committee_rules.EinMatchesFormat()
+
+  def test_elements_returns_committee(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Committee"])
 
   def test_valid_ein_id_succeeds(self):
     test_string = """
@@ -271,6 +293,11 @@ class EinMatchesFormatTest(absltest.TestCase):
     """
 
     self.validator.check(etree.fromstring(test_string))
+
+  def test_committee_rules_include_ein_matches_format(self):
+    self.assertIn(
+        committee_rules.EinMatchesFormat, committee_rules.COMMITTEE_RULES
+    )
 
 
 if __name__ == "__main__":

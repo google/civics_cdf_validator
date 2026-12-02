@@ -15,6 +15,11 @@ class FeedTypeHasValidFeedLongevityTest(absltest.TestCase):
     super(FeedTypeHasValidFeedLongevityTest, self).setUp()
     self.validator = metadata_rules.FeedTypeHasValidFeedLongevity()
 
+  def test_elements_returns_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Feed"])
+
   def test_feed_with_valid_type_and_longevity_succeeds(self):
     feed_string = """
       <Feed>
@@ -60,12 +65,23 @@ class FeedTypeHasValidFeedLongevityTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(feed_string))
 
+  def test_metadata_rules_include_feed_type_has_valid_feed_longevity(self):
+    self.assertIn(
+        metadata_rules.FeedTypeHasValidFeedLongevity,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class FeedIdsAreUniqueTest(absltest.TestCase):
 
   def setUp(self):
     super(FeedIdsAreUniqueTest, self).setUp()
     self.validator = metadata_rules.FeedIdsAreUnique()
+
+  def test_elements_returns_feed_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["FeedCollection"])
 
   def test_unique_feed_ids_succeeds(self):
     feed_collection_string = """
@@ -125,12 +141,23 @@ class FeedIdsAreUniqueTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(feed_collection_string))
 
+  def test_metadata_rules_include_feed_ids_are_unique(self):
+    self.assertIn(
+        metadata_rules.FeedIdsAreUnique,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class SourceDirPathsAreUniqueTest(absltest.TestCase):
 
   def setUp(self):
     super(SourceDirPathsAreUniqueTest, self).setUp()
     self.validator = metadata_rules.SourceDirPathsAreUnique()
+
+  def test_elements_returns_feed_collection(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["FeedCollection"])
 
   def test_unique_source_dir_paths_succeeds(self):
     feed_collection_string = """
@@ -189,6 +216,12 @@ class SourceDirPathsAreUniqueTest(absltest.TestCase):
       """
 
     self.validator.check(etree.fromstring(feed_collection_string))
+
+  def test_metadata_rules_include_source_dir_paths_are_unique(self):
+    self.assertIn(
+        metadata_rules.SourceDirPathsAreUnique,
+        metadata_rules.METADATA_RULES,
+    )
 
 
 class SqsQueueNameIsFullyQualifiedArnTest(absltest.TestCase):
@@ -435,6 +468,11 @@ class SqsQueueNameRequiresS3SourceDirPathTest(absltest.TestCase):
     super(SqsQueueNameRequiresS3SourceDirPathTest, self).setUp()
     self.validator = metadata_rules.SqsQueueNameRequiresS3SourceDirPath()
 
+  def test_elements_returns_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Feed"])
+
   def test_no_sqs_queue_name_succeeds(self):
     feed_string = """
       <Feed>
@@ -490,6 +528,12 @@ class SqsQueueNameRequiresS3SourceDirPathTest(absltest.TestCase):
         " s3 path for feed test-feed.",
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
+
+  def test_metadata_rules_include_sqs_queue_requires_s3_source_dir_path(self):
+    self.assertIn(
+        metadata_rules.SqsQueueNameRequiresS3SourceDirPath,
+        metadata_rules.METADATA_RULES,
+    )
 
 
 class SqsQueueNamesAreUniqueTest(parameterized.TestCase):
@@ -657,6 +701,11 @@ class ElectionEventDatesAreSequentialTest(absltest.TestCase):
     super(ElectionEventDatesAreSequentialTest, self).setUp()
     self.validator = metadata_rules.ElectionEventDatesAreSequential()
 
+  def test_elements_returns_election_event(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["ElectionEvent"])
+
   def test_sequential_start_and_end_dates_succeeds(self):
     election_event_string = """
       <ElectionEvent>
@@ -734,6 +783,12 @@ class ElectionEventDatesAreSequentialTest(absltest.TestCase):
 
     self.assertEmpty(self.validator.error_log)
 
+  def test_metadata_rules_include_election_event_dates_are_sequential(self):
+    self.assertIn(
+        metadata_rules.ElectionEventDatesAreSequential,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class SourceDirPathMustBeSetAfterInitialDeliveryDateTest(absltest.TestCase):
 
@@ -742,6 +797,11 @@ class SourceDirPathMustBeSetAfterInitialDeliveryDateTest(absltest.TestCase):
     self.validator = (
         metadata_rules.SourceDirPathMustBeSetAfterInitialDeliveryDate()
     )
+
+  def test_elements_returns_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Feed"])
 
   @freezegun.freeze_time("2024-08-26")
   def test_no_initial_delivery_date_has_source_dir_path_succeeds(self):
@@ -856,12 +916,23 @@ class SourceDirPathMustBeSetAfterInitialDeliveryDateTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(feed_string))
 
+  def test_metadata_rules_include_source_dir_path_must_be_set(self):
+    self.assertIn(
+        metadata_rules.SourceDirPathMustBeSetAfterInitialDeliveryDate,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class OfficeholderSubFeedDatesAreSequentialTest(absltest.TestCase):
 
   def setUp(self):
     super(OfficeholderSubFeedDatesAreSequentialTest, self).setUp()
     self.validator = metadata_rules.OfficeholderSubFeedDatesAreSequential()
+
+  def test_elements_returns_officeholder_sub_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["OfficeholderSubFeed"])
 
   def test_sequential_initial_and_full_delivery_dates_succeeds(self):
     office_holder_sub_feed_string = """
@@ -919,12 +990,23 @@ class OfficeholderSubFeedDatesAreSequentialTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(office_holder_sub_feed_string))
 
+  def test_metadata_rules_include_officeholder_sub_feed_dates(self):
+    self.assertIn(
+        metadata_rules.OfficeholderSubFeedDatesAreSequential,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class FeedInactiveDateIsLatestDateTest(absltest.TestCase):
 
   def setUp(self):
     super(FeedInactiveDateIsLatestDateTest, self).setUp()
     self.validator = metadata_rules.FeedInactiveDateIsLatestDate()
+
+  def test_elements_returns_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Feed"])
 
   def test_sequential_inactive_and_full_delivery_dates_succeeds(self):
     feed_string = """
@@ -1078,12 +1160,23 @@ class FeedInactiveDateIsLatestDateTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(feed_string))
 
+  def test_metadata_rules_include_feed_inactive_date_is_latest_date(self):
+    self.assertIn(
+        metadata_rules.FeedInactiveDateIsLatestDate,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class FeedHasValidCountryCodeTest(absltest.TestCase):
 
   def setUp(self):
     super(FeedHasValidCountryCodeTest, self).setUp()
     self.validator = metadata_rules.FeedHasValidCountryCode()
+
+  def test_elements_returns_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Feed"])
 
   def test_valid_country_code_succeeds(self):
     feed_string = """
@@ -1143,12 +1236,23 @@ class FeedHasValidCountryCodeTest(absltest.TestCase):
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
 
+  def test_metadata_rules_include_feed_has_valid_country_code(self):
+    self.assertIn(
+        metadata_rules.FeedHasValidCountryCode,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class FeedInactiveDateSetForNonEvergreenFeedTest(absltest.TestCase):
 
   def setUp(self):
     super(FeedInactiveDateSetForNonEvergreenFeedTest, self).setUp()
     self.validator = metadata_rules.FeedInactiveDateSetForNonEvergreenFeed()
+
+  def test_elements_returns_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Feed"])
 
   def test_evergreen_feed_without_inactive_date_succeeds(self):
     feed_string = """
@@ -1176,12 +1280,23 @@ class FeedInactiveDateSetForNonEvergreenFeedTest(absltest.TestCase):
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
 
+  def test_metadata_rules_include_inactive_date_set_for_non_evergreen(self):
+    self.assertIn(
+        metadata_rules.FeedInactiveDateSetForNonEvergreenFeed,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class FeedInactiveDateNotOlderThanOneYearTest(absltest.TestCase):
 
   def setUp(self):
     super(FeedInactiveDateNotOlderThanOneYearTest, self).setUp()
     self.validator = metadata_rules.FeedInactiveDateNotOlderThanOneYear()
+
+  def test_elements_returns_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Feed"])
 
   @freezegun.freeze_time("2026-01-01")
   def test_feed_without_inactive_date_succeeds(self):
@@ -1232,6 +1347,12 @@ class FeedInactiveDateNotOlderThanOneYearTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(feed_string))
 
+  def test_metadata_rules_include_inactive_date_not_older_than_one_year(self):
+    self.assertIn(
+        metadata_rules.FeedInactiveDateNotOlderThanOneYear,
+        metadata_rules.METADATA_RULES,
+    )
+
 
 class FeedElementsShouldHaveSubElementsBasedOnTypeTest(parameterized.TestCase):
   """Feeds should have certain elements based on feed type."""
@@ -1241,6 +1362,11 @@ class FeedElementsShouldHaveSubElementsBasedOnTypeTest(parameterized.TestCase):
     self.validator = (
         metadata_rules.FeedElementsShouldHaveSubElementsBasedOnType()
     )
+
+  def test_elements_returns_feed(self):
+    elements = self.validator.elements()
+
+    self.assertEqual(elements, ["Feed"])
 
   def test_officeholder_feed_with_officeholder_sub_feed_succeeds(self):
     feed_string = """
@@ -1381,6 +1507,12 @@ class FeedElementsShouldHaveSubElementsBasedOnTypeTest(parameterized.TestCase):
       """
 
     self.validator.check(etree.fromstring(feed_string))
+
+  def test_metadata_rules_include_feed_sub_elements_based_on_type(self):
+    self.assertIn(
+        metadata_rules.FeedElementsShouldHaveSubElementsBasedOnType,
+        metadata_rules.METADATA_RULES,
+    )
 
 
 if __name__ == "__main__":

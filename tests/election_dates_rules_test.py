@@ -13,6 +13,15 @@ class UnreferencedEntitiesElectionDatesTest(absltest.TestCase):
     </xs:schema>
   """)
 
+  def test_elements_returns_tree(self):
+    validator = election_dates_rules.UnreferencedEntitiesElectionDates(
+        etree.fromstring("<ElectionReport/>"), self._base_schema
+    )
+
+    elements = validator.elements()
+
+    self.assertEqual(elements, ["tree"])
+
   def test_unreferenced_top_level_gp_unit_raises_info(self):
     test_string = """
     <GpUnit objectId="gpunit-id">
@@ -145,6 +154,12 @@ class UnreferencedEntitiesElectionDatesTest(absltest.TestCase):
     election_dates_rules.UnreferencedEntitiesElectionDates(
         etree.fromstring(test_string), etree.fromstring(schema_string)
     ).check()
+
+  def test_election_dates_rules_include_unreferenced_entities(self):
+    self.assertIn(
+        election_dates_rules.UnreferencedEntitiesElectionDates,
+        election_dates_rules.ELECTION_DATES_RULES,
+    )
 
 
 if __name__ == "__main__":
