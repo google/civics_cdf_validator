@@ -926,11 +926,26 @@ class BadCharactersInPersonFullNameTest(parameterized.TestCase):
 
     self.validator.check(element)
 
-  def test_person_fullname_in_valid_special_characters_warns(self):
-    root_string = """
+  @parameterized.named_parameters(
+      (
+          "person_fullname_with_invalid_special_characters",
+          "Richard J@ Washburne",
+          "Person has known bad characters in FullName field.",
+      ),
+      (
+          "person_fullname_with_invalid_alias",
+          "Richard J Alias Washburne",
+          (
+              "Person has known bad characters in FullName field."
+              " Aliases should be included in Nickname field."
+          ),
+      ),
+  )
+  def test_bad_characters_in_full_name_warns(self, full_name, expected_message):
+    root_string = f"""
         <Person>
           <FullName>
-            <Text language="en">Richard J@ Washburne</Text>
+            <Text language="en">{full_name}</Text>
           </FullName>
         </Person>
     """
@@ -938,28 +953,7 @@ class BadCharactersInPersonFullNameTest(parameterized.TestCase):
 
     with self.assertRaises(loggers.ElectionWarning) as context:
       self.validator.check(element)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Person has known bad characters in FullName field.",
-    )
-
-  def test_person_fullname_in_valid_alias_warns(self):
-    root_string = """
-        <Person>
-          <FullName>
-            <Text language="en">Richard J Alias Washburne</Text>
-          </FullName>
-        </Person>
-    """
-    element = etree.fromstring(root_string)
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.validator.check(element)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Person has known bad characters in FullName field."
-        " Aliases should be included in Nickname field.",
-    )
+    self.assertEqual(context.exception.log_entry[0].message, expected_message)
 
   def test_person_without_fullname_succeeds(self):
     root_string = """
@@ -2716,39 +2710,21 @@ class URIValidatorTest(parameterized.TestCase):
   def test_uri_succeeds(self, uri):
     self.validator.check(etree.fromstring(f"<Uri>{uri}</Uri>"))
 
-  def test_uri_not_provided_fails(self):
-    invalid_scheme = "<Uri></Uri>"
-
+  @parameterized.named_parameters(
+      ("uri_not_provided", "", "Missing URI value."),
+      ("no_scheme_provided", "www.whitehouse.gov", "protocol - invalid"),
+      (
+          "scheme_is_not_in_approved_list",
+          "tps://www.whitehouse.gov",
+          "protocol - invalid",
+      ),
+      ("net_location_not_provided", "missing/loc.md", "domain - missing"),
+      ("uri_not_ascii", "https://nahnah.com/nopê", "not ascii encoded"),
+  )
+  def test_uri_fails(self, uri, expected_message):
     with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(invalid_scheme))
-    self.assertIn("Missing URI value.", context.exception.log_entry[0].message)
-
-  def test_no_scheme_provided_fails(self):
-    missing_scheme = "<Uri>www.whitehouse.gov</Uri>"
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(missing_scheme))
-    self.assertIn("protocol - invalid", context.exception.log_entry[0].message)
-
-  def test_scheme_is_not_in_approved_list_fails(self):
-    invalid_scheme = "<Uri>tps://www.whitehouse.gov</Uri>"
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(invalid_scheme))
-    self.assertIn("protocol - invalid", context.exception.log_entry[0].message)
-
-  def test_net_location_not_provided_fails(self):
-    missing_netloc = "<Uri>missing/loc.md</Uri>"
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(missing_netloc))
-    self.assertIn("domain - missing", context.exception.log_entry[0].message)
-
-  def test_uri_not_ascii_fails(self):
-    unicode_url = "<Uri>https://nahnah.com/nopê</Uri>"
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(unicode_url))
-    self.assertIn("not ascii encoded", context.exception.log_entry[0].message)
+      self.validator.check(etree.fromstring(f"<Uri>{uri}</Uri>"))
+    self.assertIn(expected_message, context.exception.log_entry[0].message)
 
   def test_aggregates_errors_fails(self):
     multiple_issues = "<Uri>missing/loc.md?filter=yesplease</Uri>"
@@ -2758,102 +2734,23 @@ class URIValidatorTest(parameterized.TestCase):
     self.assertIn("protocol - invalid", context.exception.log_entry[0].message)
     self.assertIn("domain - missing", context.exception.log_entry[0].message)
 
-  def test_valid_uri_http_face_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.facebook.com</Uri>"
-
+  @parameterized.named_parameters(
+      ("valid_uri_http_facebook_invalid", "http://www.facebook.com"),
+      ("valid_uri_http_wikipedia_invalid", "http://www.wikipedia.com"),
+      ("valid_uri_http_twitter_invalid", "http://www.twitter.com"),
+      ("valid_uri_http_instagram_invalid", "http://www.instagram.com"),
+      ("valid_uri_http_youtube_invalid", "http://www.youtube.com"),
+      ("valid_uri_http_website_invalid", "http://www.website.com"),
+      ("valid_uri_http_linkedin_invalid", "http://www.linkedin.com"),
+      ("valid_uri_http_line_invalid", "http://www.line.com"),
+      ("valid_uri_http_ballotpedia_invalid", "http://www.ballotpedia.com"),
+  )
+  def test_uri_raises_info(self, uri):
     with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
+      self.validator.check(etree.fromstring(f"<Uri>{uri}</Uri>"))
     self.assertIn(
         "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.facebook.com'.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_valid_uri_http_wiki_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.wikipedia.com</Uri>"
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
-    self.assertIn(
-        "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.wikipedia.com'.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_valid_uri_http_twit_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.twitter.com</Uri>"
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
-    self.assertIn(
-        "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.twitter.com'.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_valid_uri_http_ins_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.instagram.com</Uri>"
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
-    self.assertIn(
-        "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.instagram.com'.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_valid_uri_http_you_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.youtube.com</Uri>"
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
-    self.assertIn(
-        "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.youtube.com'.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_valid_uri_http_web_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.website.com</Uri>"
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
-    self.assertIn(
-        "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.website.com'.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_valid_uri_http_lin_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.linkedin.com</Uri>"
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
-    self.assertIn(
-        "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.linkedin.com'.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_valid_uri_http_line_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.line.com</Uri>"
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
-    self.assertIn(
-        "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.line.com'.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_valid_uri_http_ball_invalid_raises_info(self):
-    invalid_url = "<Uri>http://www.ballotpedia.com</Uri>"
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(invalid_url))
-    self.assertIn(
-        "It is recommended to use https instead of http. "
-        "The provided URI, 'http://www.ballotpedia.com'.",
+        f"The provided URI, '{uri}'.",
         context.exception.log_entry[0].message,
     )
 
