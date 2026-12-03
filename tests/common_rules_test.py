@@ -2132,88 +2132,27 @@ class AllCapsTest(parameterized.TestCase):
     with self.assertRaises(loggers.ElectionWarning):
       self.validator.check(element)
 
-  def test_candidate_contest_names_not_all_caps_succeeds(
-      self,
-  ):
-    contest_string = """
+  @parameterized.named_parameters(
+      (
+          "candidate_contest_names_not_all_caps",
+          "CandidateContest",
+          "<Name>Deandra Reynolds</Name>",
+      ),
+      ("candidate_contest_elements_with_no_name", "CandidateContest", ""),
+      (
+          "party_contest_names_not_all_caps",
+          "PartyContest",
+          "<Name>Deandra Reynolds</Name>",
+      ),
+      ("party_contest_elements_with_no_name", "PartyContest", ""),
+  )
+  def test_contest_without_all_caps_name_succeeds(self, contest_type, name):
+    contest_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
           <ContestCollection>
-            <Contest objectId="con987" xsi:type="CandidateContest">
-                <Name>Deandra Reynolds</Name>
-             </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    root_element = etree.fromstring(contest_string)
-
-    self.validator.check(
-        root_element.find("Election//ContestCollection//Contest")
-    )
-
-  def test_candidate_contest_elements_with_no_name_succeeds(self):
-    contest_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con987" xsi:type="CandidateContest">
-             </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    root_element = etree.fromstring(contest_string)
-
-    self.validator.check(
-        root_element.find("Election//ContestCollection//Contest")
-    )
-
-  def test_candidate_contest_name_is_all_caps_warns(self):
-    contest_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con987" xsi:type="CandidateContest">
-                <Name>DEANDRA REYNOLDS</Name>
-             </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    root_element = etree.fromstring(contest_string)
-
-    with self.assertRaises(loggers.ElectionWarning):
-      self.validator.check(
-          root_element.find("Election//ContestCollection//Contest")
-      )
-
-  def test_party_contest_names_not_all_caps_succeeds(
-      self,
-  ):
-    contest_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con987" xsi:type="PartyContest">
-                <Name>Deandra Reynolds</Name>
-             </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    root_element = etree.fromstring(contest_string)
-
-    self.validator.check(
-        root_element.find("Election//ContestCollection//Contest")
-    )
-
-  def test_party_contest_elements_with_no_name_succeeds(self):
-    contest_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con987" xsi:type="PartyContest">
+            <Contest objectId="con987" xsi:type="{contest_type}">
+              {name}
             </Contest>
           </ContestCollection>
         </Election>
@@ -2225,12 +2164,16 @@ class AllCapsTest(parameterized.TestCase):
         root_element.find("Election//ContestCollection//Contest")
     )
 
-  def test_party_contest_name_is_all_caps_warns(self):
-    contest_string = """
+  @parameterized.named_parameters(
+      ("candidate_contest_name_is_all_caps", "CandidateContest"),
+      ("party_contest_name_is_all_caps", "PartyContest"),
+  )
+  def test_contest_name_is_all_caps_warns(self, contest_type):
+    contest_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
           <ContestCollection>
-            <Contest objectId="con987" xsi:type="PartyContest">
+            <Contest objectId="con987" xsi:type="{contest_type}">
               <Name>DEANDRA REYNOLDS</Name>
             </Contest>
           </ContestCollection>
@@ -2739,7 +2682,7 @@ class ProhibitElectionDataTest(absltest.TestCase):
     )
 
 
-class URIValidatorTest(absltest.TestCase):
+class URIValidatorTest(parameterized.TestCase):
 
   def setUp(self):
     super(URIValidatorTest, self).setUp()
@@ -2748,22 +2691,30 @@ class URIValidatorTest(absltest.TestCase):
   def test_uri_elements_succeeds(self):
     self.assertEqual(self.validator.elements(), ["Uri"])
 
-  def test_valid_uri_succeeds(self):
-    valid_url = "<Uri>http://www.whitehouse.gov</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_non_www_uri_succeeds(self):
-    valid_url = "<Uri>https://zh.wikipedia.org/zh-tw/Fake_Page</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_with_parentheses_succeeds(self):
-    valid_url = (
-        "<Uri>https://en.wikipedia.org/wiki/Thomas_Jefferson_(Virginia)</Uri>"
-    )
-
-    self.validator.check(etree.fromstring(valid_url))
+  @parameterized.named_parameters(
+      ("valid_uri", "http://www.whitehouse.gov"),
+      ("valid_non_www_uri", "https://zh.wikipedia.org/zh-tw/Fake_Page"),
+      (
+          "valid_uri_with_parentheses",
+          "https://en.wikipedia.org/wiki/Thomas_Jefferson_(Virginia)",
+      ),
+      (
+          "allows_query_params_to_be_included",
+          "http://www.whitehouse.gov?filter=yesplease",
+      ),
+      ("valid_uri_https_facebook", "https://www.facebook.com"),
+      ("valid_uri_https_wikipedia", "https://www.wikipedia.com"),
+      ("valid_uri_https_twitter", "https://www.twitter.com"),
+      ("valid_uri_https_instagram", "https://www.instagram.com"),
+      ("valid_uri_https_youtube", "https://www.youtube.com"),
+      ("valid_uri_https_tiktok", "https://www.tiktok.com"),
+      ("valid_uri_https_website", "https://www.website.com"),
+      ("valid_uri_https_linkedin", "https://www.linkedin.com"),
+      ("valid_uri_https_line", "https://www.line.com"),
+      ("valid_uri_https_ballotpedia", "https://www.ballotpedia.com"),
+  )
+  def test_uri_succeeds(self, uri):
+    self.validator.check(etree.fromstring(f"<Uri>{uri}</Uri>"))
 
   def test_uri_not_provided_fails(self):
     invalid_scheme = "<Uri></Uri>"
@@ -2799,11 +2750,6 @@ class URIValidatorTest(absltest.TestCase):
       self.validator.check(etree.fromstring(unicode_url))
     self.assertIn("not ascii encoded", context.exception.log_entry[0].message)
 
-  def test_allows_query_params_to_be_included_succeeds(self):
-    contains_query = "<Uri>http://www.whitehouse.gov?filter=yesplease</Uri>"
-
-    self.validator.check(etree.fromstring(contains_query))
-
   def test_aggregates_errors_fails(self):
     multiple_issues = "<Uri>missing/loc.md?filter=yesplease</Uri>"
 
@@ -2811,56 +2757,6 @@ class URIValidatorTest(absltest.TestCase):
       self.validator.check(etree.fromstring(multiple_issues))
     self.assertIn("protocol - invalid", context.exception.log_entry[0].message)
     self.assertIn("domain - missing", context.exception.log_entry[0].message)
-
-  def test_valid_uri_https_face_succeeds(self):
-    valid_url = "<Uri>https://www.facebook.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_wiki_succeeds(self):
-    valid_url = "<Uri>https://www.wikipedia.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_twit_succeeds(self):
-    valid_url = "<Uri>https://www.twitter.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_ins_succeeds(self):
-    valid_url = "<Uri>https://www.instagram.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_you_succeeds(self):
-    valid_url = "<Uri>https://www.youtube.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_tiktok_succeeds(self):
-    valid_url = "<Uri>https://www.tiktok.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_web_succeeds(self):
-    valid_url = "<Uri>https://www.website.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_lin_succeeds(self):
-    valid_url = "<Uri>https://www.linkedin.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_line_succeeds(self):
-    valid_url = "<Uri>https://www.line.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
-
-  def test_valid_uri_https_ball_succeeds(self):
-    valid_url = "<Uri>https://www.ballotpedia.com</Uri>"
-
-    self.validator.check(etree.fromstring(valid_url))
 
   def test_valid_uri_http_face_invalid_raises_info(self):
     invalid_url = "<Uri>http://www.facebook.com</Uri>"
