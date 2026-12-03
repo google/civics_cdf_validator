@@ -39,7 +39,7 @@ _SUBTYPE_SCHEMA_TREE = etree.fromstring(b"""
 """)
 
 
-class SchemaTest(absltest.TestCase):
+class SchemaTest(parameterized.TestCase):
 
   _schema_tree = etree.fromstring(b"""<?xml version="1.0" encoding="UTF-8"?>
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -74,22 +74,13 @@ class SchemaTest(absltest.TestCase):
         context.exception.log_entry[0].elements, [self.election_tree.getroot()]
     )
 
-  def test_error_without_path_points_at_root(self):
-    error = types.SimpleNamespace(path=None)
-
-    elements = self.validator._get_error_elements(error)
-
-    self.assertEqual(elements, [self.election_tree.getroot()])
-
-  def test_error_with_unmatched_path_points_at_root(self):
-    error = types.SimpleNamespace(path="/Report")
-
-    elements = self.validator._get_error_elements(error)
-
-    self.assertEqual(elements, [self.election_tree.getroot()])
-
-  def test_error_with_invalid_path_points_at_root(self):
-    error = types.SimpleNamespace(path="/Person[")
+  @parameterized.named_parameters(
+      ("without_path", None),
+      ("with_unmatched_path", "/Report"),
+      ("with_invalid_path", "/Person["),
+  )
+  def test_error_points_at_root(self, path):
+    error = types.SimpleNamespace(path=path)
 
     elements = self.validator._get_error_elements(error)
 
@@ -149,7 +140,7 @@ class SchemaTest(absltest.TestCase):
     )
 
 
-class OptionalAndEmptyTest(absltest.TestCase):
+class OptionalAndEmptyTest(parameterized.TestCase):
 
   def setUp(self):
     super(OptionalAndEmptyTest, self).setUp()
@@ -188,25 +179,16 @@ class OptionalAndEmptyTest(absltest.TestCase):
 
     self.validator.check(non_empty_element)
 
-  def test_empty_elements_warns(self):
-    empty_string = """
-      <ThingOne></ThingOne>
-    """
+  @parameterized.named_parameters(
+      ("empty_elements", "<ThingOne></ThingOne>"),
+      ("space_only_elements", "<ThingOne>  </ThingOne>"),
+  )
+  def test_blank_element_warns(self, empty_string):
     empty_element = etree.fromstring(empty_string)
     empty_element.sourceline = 7
 
     with self.assertRaises(loggers.ElectionWarning):
       self.validator.check(empty_element)
-
-  def test_space_only_elements_warns(self):
-    space_string = """
-      <ThingOne>  </ThingOne>
-    """
-    space_element = etree.fromstring(space_string)
-    space_element.sourceline = 7
-
-    with self.assertRaises(loggers.ElectionWarning):
-      self.validator.check(space_element)
 
   def test_same_empty_element_checked_twice_warns_only_once(self):
     empty_element = etree.fromstring("<ThingOne></ThingOne>")
@@ -260,7 +242,7 @@ class EncodingTest(absltest.TestCase):
     )
 
 
-class LanguageCodeTest(absltest.TestCase):
+class LanguageCodeTest(parameterized.TestCase):
 
   def setUp(self):
     super(LanguageCodeTest, self).setUp()
@@ -269,73 +251,46 @@ class LanguageCodeTest(absltest.TestCase):
   def test_target_elements_succeeds(self):
     self.assertEqual(self.validator.elements(), ["Text", "Uri"])
 
-  def test_elements_without_language_attribute_succeeds(self):
-    element_string = """
-      <Text>BoomShakalaka</Text>
-    """
-    text_element = etree.fromstring(element_string)
+  @parameterized.named_parameters(
+      ("text_without_language_attribute", "<Text>BoomShakalaka</Text>"),
+      (
+          "text_with_valid_language_attribute",
+          '<Text language="en">BoomShakalaka</Text>',
+      ),
+      ("uri_without_language_attribute", "<Uri>http://example.com</Uri>"),
+      (
+          "uri_with_valid_language_attribute",
+          '<Uri language="es">http://example.com/es</Uri>',
+      ),
+  )
+  def test_valid_or_missing_language_succeeds(self, element_string):
+    element = etree.fromstring(element_string)
 
-    self.validator.check(text_element)
+    self.validator.check(element)
 
-  def test_language_attribute_is_valid_tag_succeeds(self):
-    element_string = """
-      <Text language="en">BoomShakalaka</Text>
-    """
-    text_element = etree.fromstring(element_string)
-
-    self.validator.check(text_element)
-
-  def test_invalid_language_attributes_invalid_fails(self):
-    invalid_string = """
-      <Text language="zzz">BoomShakalaka</Text>
-    """
-    invalid_element = etree.fromstring(invalid_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(invalid_element)
-
-  def test_invalid_language_attributes_empty_fails(self):
-    empty_string = """
-      <Text language="">BoomShakalaka</Text>
-    """
-    empty_element = etree.fromstring(empty_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(empty_element)
-
-  def test_uri_without_language_attribute_succeeds(self):
-    element_string = """
-      <Uri>http://example.com</Uri>
-    """
-    uri_element = etree.fromstring(element_string)
-
-    self.validator.check(uri_element)
-
-  def test_uri_with_valid_language_attribute_succeeds(self):
-    element_string = """
-      <Uri language="es">http://example.com/es</Uri>
-    """
-    uri_element = etree.fromstring(element_string)
-
-    self.validator.check(uri_element)
-
-  def test_uri_with_invalid_language_attributes_fails(self):
-    invalid_string = """
-      <Uri language="zzz">http://example.com</Uri>
-    """
-    invalid_element = etree.fromstring(invalid_string)
+  @parameterized.named_parameters(
+      (
+          "text_with_invalid_language_attributes",
+          '<Text language="zzz">BoomShakalaka</Text>',
+      ),
+      (
+          "text_with_empty_language_attributes",
+          '<Text language="">BoomShakalaka</Text>',
+      ),
+      (
+          "uri_with_invalid_language_attributes",
+          '<Uri language="zzz">http://example.com</Uri>',
+      ),
+      (
+          "uri_with_empty_language_attributes",
+          '<Uri language="">http://example.com</Uri>',
+      ),
+  )
+  def test_invalid_or_empty_language_fails(self, element_string):
+    element = etree.fromstring(element_string)
 
     with self.assertRaises(loggers.ElectionError):
-      self.validator.check(invalid_element)
-
-  def test_uri_with_empty_language_attributes_fails(self):
-    empty_string = """
-      <Uri language="">http://example.com</Uri>
-    """
-    empty_element = etree.fromstring(empty_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(empty_element)
+      self.validator.check(element)
 
   def test_common_rules_include_language_code(self):
     self.assertIn(
@@ -344,7 +299,7 @@ class LanguageCodeTest(absltest.TestCase):
     )
 
 
-class EmptyTextTest(absltest.TestCase):
+class EmptyTextTest(parameterized.TestCase):
 
   def setUp(self):
     super(EmptyTextTest, self).setUp()
@@ -361,28 +316,12 @@ class EmptyTextTest(absltest.TestCase):
 
     self.validator.check(element)
 
-  def test_empty_text_fails(self):
-    element_string = """
-      <Text></Text>
-    """
-    element = etree.fromstring(element_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(element)
-
-  def test_space_only_text_fails(self):
-    empty_string = """
-      <Text>   </Text>
-    """
-    element = etree.fromstring(empty_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(element)
-
-  def test_empty_text_with_language_fails(self):
-    element_string = """
-      <Text language="en" />
-    """
+  @parameterized.named_parameters(
+      ("empty_text", "<Text></Text>"),
+      ("space_only_text", "<Text>   </Text>"),
+      ("empty_text_with_language", '<Text language="en" />'),
+  )
+  def test_blank_text_fails(self, element_string):
     element = etree.fromstring(element_string)
 
     with self.assertRaises(loggers.ElectionError):
@@ -395,7 +334,7 @@ class EmptyTextTest(absltest.TestCase):
     )
 
 
-class EmptyStringTest(absltest.TestCase):
+class EmptyStringTest(parameterized.TestCase):
 
   def setUp(self):
     super(EmptyStringTest, self).setUp()
@@ -424,15 +363,11 @@ class EmptyStringTest(absltest.TestCase):
 
     self.validator.check(element)
 
-  def test_empty_string_fails(self):
-    element_string = "<FirstName></FirstName>"
-    element = etree.fromstring(element_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(element)
-
-  def test_whitespace_string_fails(self):
-    element_string = "<FirstName>   </FirstName>"
+  @parameterized.named_parameters(
+      ("empty_string", "<FirstName></FirstName>"),
+      ("whitespace_string", "<FirstName>   </FirstName>"),
+  )
+  def test_blank_string_fails(self, element_string):
     element = etree.fromstring(element_string)
 
     with self.assertRaises(loggers.ElectionError):
@@ -964,7 +899,7 @@ class ValidIDREFTest(absltest.TestCase):
     )
 
 
-class BadCharactersInPersonFullNameTest(absltest.TestCase):
+class BadCharactersInPersonFullNameTest(parameterized.TestCase):
 
   def setUp(self):
     super(BadCharactersInPersonFullNameTest, self).setUp()
@@ -975,23 +910,15 @@ class BadCharactersInPersonFullNameTest(absltest.TestCase):
 
     self.assertEqual(elements, ["Person"])
 
-  def test_person_fullname_valid_succeeds(self):
-    root_string = """
-       <Person>
-         <FullName>
-           <Text language="en">Richard J. Washburne</Text>
-         </FullName>
-       </Person>
-    """
-    element = etree.fromstring(root_string)
-
-    self.validator.check(element)
-
-  def test_person_fullname_valid_alias_succeeds(self):
-    root_string = """
+  @parameterized.named_parameters(
+      ("person_fullname_valid", "Richard J. Washburne"),
+      ("person_fullname_with_alias_substring", "Jidalias Dos Anjos Pinto"),
+  )
+  def test_valid_full_name_succeeds(self, full_name):
+    root_string = f"""
       <Person>
         <FullName>
-          <Text language="en">Jidalias Dos Anjos Pinto</Text>
+          <Text language="en">{full_name}</Text>
         </FullName>
       </Person>
     """
@@ -1650,7 +1577,7 @@ class PersonHasUniqueFullNameTest(absltest.TestCase):
     )
 
 
-class IndependentPartyNameTest(absltest.TestCase):
+class IndependentPartyNameTest(parameterized.TestCase):
 
   def setUp(self):
     super(IndependentPartyNameTest, self).setUp()
@@ -1663,24 +1590,15 @@ class IndependentPartyNameTest(absltest.TestCase):
 
     self.assertCountEqual(elements, ["Party", "Coalition"])
 
-  def test_independent_party_warns(self):
-    party = """
+  @parameterized.named_parameters(
+      ("independent_party", "Independent"),
+      ("nonpartisan_party", "nonpartisan"),
+  )
+  def test_independent_party_name_warns(self, party_name):
+    party = f"""
         <Party objectId="par0001">
           <Name>
-            <Text language="en">Independent</Text>
-          </Name>
-        </Party>
-        """
-    party_elem = etree.fromstring(party)
-
-    with self.assertRaises(loggers.ElectionWarning):
-      self.validator.check(party_elem)
-
-  def test_nonpartisan_party_warns(self):
-    party = """
-        <Party objectId="par0001">
-          <Name>
-            <Text language="en">nonpartisan</Text>
+            <Text language="en">{party_name}</Text>
           </Name>
         </Party>
         """
