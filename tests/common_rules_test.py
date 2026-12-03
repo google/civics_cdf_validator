@@ -1221,7 +1221,7 @@ class DuplicateGpUnitsTest(absltest.TestCase):
     )
 
 
-class OtherTypeTest(absltest.TestCase):
+class OtherTypeTest(parameterized.TestCase):
 
   def setUp(self):
     super(OtherTypeTest, self).setUp()
@@ -1272,28 +1272,19 @@ class OtherTypeTest(absltest.TestCase):
 
     self.validator.check(complex_element)
 
-  def test_other_type_not_present_fails(self):
-    complex_element_string = """
+  @parameterized.named_parameters(
+      ("other_type_not_present", "<Type>other</Type>"),
+      (
+          "other_type_set_but_type_not_set_to_other",
+          "<Type>phone</Type><OtherType>Best phone ever</OtherType>",
+      ),
+  )
+  def test_mismatched_type_and_other_type_fails(self, type_fields):
+    complex_element_string = f"""
       <Device>
         <Manufacturer>Google</Manufacturer>
         <Model>Pixel</Model>
-        <Type>other</Type>
-      </Device>
-    """
-    complex_element = etree.fromstring(complex_element_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(complex_element)
-
-  def test_other_type_set_but_type_not_set_to_other_fails(
-      self,
-  ):
-    complex_element_string = """
-      <Device>
-        <Manufacturer>Google</Manufacturer>
-        <Model>Pixel</Model>
-        <Type>phone</Type>
-        <OtherType>Best phone ever</OtherType>
+        {type_fields}
       </Device>
     """
     complex_element = etree.fromstring(complex_element_string)
@@ -1637,7 +1628,7 @@ class IndependentPartyNameTest(parameterized.TestCase):
     )
 
 
-class ValidStableIDTest(absltest.TestCase):
+class ValidStableIDTest(parameterized.TestCase):
 
   def setUp(self):
     super(ValidStableIDTest, self).setUp()
@@ -1648,50 +1639,45 @@ class ValidStableIDTest(absltest.TestCase):
 
     self.assertEqual(elements, ["ExternalIdentifiers"])
 
-  def test_valid_stable_id_succeeds(self):
-    test_string = """
+  @parameterized.named_parameters(
+      (
+          "valid_stable_id",
+          (
+              "<Type>other</Type><OtherType>stable</OtherType>"
+              "<Value>vageneral-cand-2013-va-obama</Value>"
+          ),
+      ),
+      (
+          "non_stable_id_other_types_dont_throw",
+          "<Type>other</Type><OtherType>anothertype</OtherType>",
+      ),
+      (
+          "non_stable_id_types_dont_throw",
+          "<Type>ocd-id</Type><Value>ocd-id/country/state/thing</Value>",
+      ),
+  )
+  def test_external_identifier_succeeds(self, external_identifier_fields):
+    test_string = f"""
+      <ExternalIdentifiers>
+        <ExternalIdentifier>
+          {external_identifier_fields}
+        </ExternalIdentifier>
+      </ExternalIdentifiers>
+    """
+
+    self.validator.check(etree.fromstring(test_string))
+
+  @parameterized.named_parameters(
+      ("invalid_stable_id", "cand-2013-va-obama!"),
+      ("empty_stable_id", "   "),
+  )
+  def test_stable_id_in_wrong_format_fails(self, stable_id):
+    test_string = f"""
       <ExternalIdentifiers>
         <ExternalIdentifier>
           <Type>other</Type>
           <OtherType>stable</OtherType>
-          <Value>vageneral-cand-2013-va-obama</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """
-
-    self.validator.check(etree.fromstring(test_string))
-
-  def test_non_stable_id_other_types_dont_throw_succeeds(self):
-    test_string = """
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>anothertype</OtherType>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """
-
-    self.validator.check(etree.fromstring(test_string))
-
-  def test_non_stable_id_types_dont_throw_succeeds(self):
-    test_string = """
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>ocd-id</Type>
-          <Value>ocd-id/country/state/thing</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """
-
-    self.validator.check(etree.fromstring(test_string))
-
-  def test_invalid_stable_id_fails(self):
-    test_string = """
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>stable</OtherType>
-          <Value>cand-2013-va-obama!</Value>
+          <Value>{stable_id}</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
     """
@@ -1700,28 +1686,7 @@ class ValidStableIDTest(absltest.TestCase):
       self.validator.check(etree.fromstring(test_string))
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "Stable id 'cand-2013-va-obama!' is not in the correct format.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].tag, "ExternalIdentifiers"
-    )
-
-  def test_empty_stable_id_fails(self):
-    test_string = """
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>stable</OtherType>
-          <Value>   </Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(test_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Stable id '   ' is not in the correct format.",
+        f"Stable id '{stable_id}' is not in the correct format.",
     )
     self.assertEqual(
         context.exception.log_entry[0].elements[0].tag, "ExternalIdentifiers"
@@ -1734,7 +1699,7 @@ class ValidStableIDTest(absltest.TestCase):
     )
 
 
-class UniqueStableIDTest(absltest.TestCase):
+class UniqueStableIDTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -1960,53 +1925,29 @@ class UniqueStableIDTest(absltest.TestCase):
         " 'can3']",
     )
 
-  def test_duplicated_stable_id_on_element_without_object_id_uses_english_name_fails(
-      self,
+  @parameterized.named_parameters(
+      (
+          "without_object_id_uses_english_name",
+          (
+              '<Text language="es">Partido Falso</Text>'
+              '<Text language="en">Fake Party</Text>'
+          ),
+          "Fake Party",
+      ),
+      (
+          "without_english_name_uses_first_name",
+          '<Text language="es">Partido Falso</Text>',
+          "Partido Falso",
+      ),
+  )
+  def test_duplicated_stable_id_on_element_fails(
+      self, name_texts, expected_name
   ):
-    test_string = """
+    test_string = f"""
       <ElectionReport>
         <Party>
           <Name>
-            <Text language="es">Partido Falso</Text>
-            <Text language="en">Fake Party</Text>
-          </Name>
-          <ExternalIdentifiers>
-            <ExternalIdentifier>
-              <Type>other</Type>
-              <OtherType>stable</OtherType>
-              <Value>stable-fake</Value>
-            </ExternalIdentifier>
-          </ExternalIdentifiers>
-        </Party>
-        <Party objectId="par-fake">
-          <ExternalIdentifiers>
-            <ExternalIdentifier>
-              <Type>other</Type>
-              <OtherType>stable</OtherType>
-              <Value>stable-fake</Value>
-            </ExternalIdentifier>
-          </ExternalIdentifiers>
-        </Party>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.fromstring(test_string)
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check()
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Stable ID stable-fake is not unique as it is mapped in ['Fake Party',"
-        " 'par-fake']",
-    )
-
-  def test_duplicated_stable_id_on_element_without_english_name_uses_first_name_fails(
-      self,
-  ):
-    test_string = """
-      <ElectionReport>
-        <Party>
-          <Name>
-            <Text language="es">Partido Falso</Text>
+            {name_texts}
           </Name>
           <ExternalIdentifiers>
             <ExternalIdentifier>
@@ -2034,7 +1975,7 @@ class UniqueStableIDTest(absltest.TestCase):
     self.assertEqual(
         context.exception.log_entry[0].message,
         "Stable ID stable-fake is not unique as it is mapped in"
-        " ['Partido Falso', 'par-fake']",
+        f" ['{expected_name}', 'par-fake']",
     )
 
   def test_common_rules_include_unique_stable_id(self):
@@ -2131,7 +2072,7 @@ class PersonsMissingPartyDataTest(absltest.TestCase):
     )
 
 
-class AllCapsTest(absltest.TestCase):
+class AllCapsTest(parameterized.TestCase):
 
   def setUp(self):
     super(AllCapsTest, self).setUp()
@@ -2165,35 +2106,16 @@ class AllCapsTest(absltest.TestCase):
         "RetentionContest has Name in all upper case letters.",
     )
 
-  def test_candidate_ballot_names_not_all_caps_succeeds(
-      self,
-  ):
-    candidate_string = """
-      <Candidate>
-        <BallotName>
-          <Text>Deandra Reynolds</Text>
-        </BallotName>
-      </Candidate>
-    """
-    element = etree.fromstring(candidate_string)
-
-    self.validator.check(element)
-
-  def test_candidate_elements_with_no_ballot_name_succeeds(self):
-    no_ballot_name_string = """
-      <Candidate/>
-    """
-    element = etree.fromstring(no_ballot_name_string)
-
-    self.validator.check(element)
-
-  def test_candidate_elements_with_no_text_succeeds(self):
-    no_text_string = """
-      <Candidate>
-        <BallotName/>
-      </Candidate>
-    """
-    element = etree.fromstring(no_text_string)
+  @parameterized.named_parameters(
+      (
+          "candidate_ballot_names_not_all_caps",
+          "<BallotName><Text>Deandra Reynolds</Text></BallotName>",
+      ),
+      ("candidate_elements_with_no_ballot_name", ""),
+      ("candidate_elements_with_no_text", "<BallotName/>"),
+  )
+  def test_candidate_without_all_caps_ballot_name_succeeds(self, ballot_name):
+    element = etree.fromstring(f"<Candidate>{ballot_name}</Candidate>")
 
     self.validator.check(element)
 
@@ -2322,21 +2244,12 @@ class AllCapsTest(absltest.TestCase):
           root_element.find("Election//ContestCollection//Contest")
       )
 
-  def test_person_elements_with_no_full_name_succeeds(self):
-    no_full_name_string = """
-      <Person/>
-    """
-    element = etree.fromstring(no_full_name_string)
-
-    self.validator.check(element)
-
-  def test_person_elements_with_no_text_succeeds(self):
-    no_text_string = """
-      <Person>
-        <FullName/>
-      </Person>
-    """
-    element = etree.fromstring(no_text_string)
+  @parameterized.named_parameters(
+      ("person_elements_with_no_full_name", ""),
+      ("person_elements_with_no_text", "<FullName/>"),
+  )
+  def test_person_without_full_name_text_succeeds(self, full_name):
+    element = etree.fromstring(f"<Person>{full_name}</Person>")
 
     self.validator.check(element)
 
