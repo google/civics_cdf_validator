@@ -2984,7 +2984,7 @@ class UniqueURIPerAnnotationCategoryTest(absltest.TestCase):
     )
 
 
-class ValidYoutubeURLTest(absltest.TestCase):
+class ValidYoutubeURLTest(parameterized.TestCase):
 
   def setUp(self):
     super(ValidYoutubeURLTest, self).setUp()
@@ -3004,10 +3004,22 @@ class ValidYoutubeURLTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(root_string))
 
-  def test_yt_watch_url_fails(self):
-    root_string = """
+  @parameterized.named_parameters(
+      ("yt_watch_url", "https://www.youtube.com/watch?v=k-F_qYKkqaVxbA"),
+      (
+          "yt_playlist_url",
+          (
+              "https://www.youtube.com/playlist"
+              "?list=PLCvVBOK6lIHsfkBVt0oCFMSRz_grSwC4N"
+          ),
+      ),
+      ("yt_hashtag_url", "https://www.youtube.com/hashtag/xyz"),
+      ("basic_yt_url", "https://www.youtube.com/"),
+  )
+  def test_invalid_youtube_url_fails(self, url):
+    root_string = f"""
         <Uri Annotation="official-youtube">
-          <![CDATA[https://www.youtube.com/watch?v=k-F_qYKkqaVxbA]]>
+          <![CDATA[{url}]]>
         </Uri>
     """
 
@@ -3015,56 +3027,7 @@ class ValidYoutubeURLTest(absltest.TestCase):
       self.validator.check(etree.fromstring(root_string))
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "'https://www.youtube.com/watch?v=k-F_qYKkqaVxbA' is not an expected"
-        " value for a youtube channel.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
-
-  def test_yt_playlist_url_fails(self):
-    root_string = """
-        <Uri Annotation="official-youtube">
-          <![CDATA[https://www.youtube.com/playlist?list=PLCvVBOK6lIHsfkBVt0oCFMSRz_grSwC4N]]>
-        </Uri>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(root_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "'https://www.youtube.com/playlist?list=PLCvVBOK6lIHsfkBVt0oCFMSRz_grSwC4N'"
-        " is not an expected value for a youtube channel.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
-
-  def test_yt_hashtag_url_fails(self):
-    root_string = """
-        <Uri Annotation="official-youtube">
-          <![CDATA[https://www.youtube.com/hashtag/xyz]]>
-        </Uri>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(root_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "'https://www.youtube.com/hashtag/xyz' is not an expected value for a"
-        " youtube channel.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
-
-  def test_basic_yt_url_fails(self):
-    root_string = """
-        <Uri Annotation="official-youtube">
-          <![CDATA[https://www.youtube.com/]]>
-        </Uri>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(root_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "'https://www.youtube.com/' is not an expected value for a youtube"
-        " channel.",
+        f"'{url}' is not an expected value for a youtube channel.",
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
 
@@ -3126,7 +3089,7 @@ class ValidTikTokURLTest(parameterized.TestCase):
     )
 
 
-class ValidURIAnnotationTest(absltest.TestCase):
+class ValidURIAnnotationTest(parameterized.TestCase):
 
   def setUp(self):
     super(ValidURIAnnotationTest, self).setUp()
@@ -3158,11 +3121,31 @@ class ValidURIAnnotationTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(root_string))
 
-  def test_wikipedia_alternate_writing_system_succeeds(self):
-    root_string = """
+  @parameterized.named_parameters(
+      ("wikipedia", "wikipedia", "https://zh.wikipedia.org/zh-cn/Fake_Page"),
+      ("personal-facebook", "personal-facebook", "https://www.fb.com/example"),
+      ("personal-twitter", "personal-twitter", "https://www.x.com/example"),
+      (
+          "personal-whatsapp",
+          "personal-whatsapp",
+          "https://www.whatsapp.com/example",
+      ),
+      (
+          "office-contact_form",
+          "office-contact_form",
+          "https://www.whitehouse.gov/contact-us",
+      ),
+      (
+          "candidate-image",
+          "candidate-image",
+          "https://www.parlament.gv.at/test.jpg",
+      ),
+  )
+  def test_single_uri_with_valid_annotation_succeeds(self, annotation, url):
+    root_string = f"""
       <ContactInformation label="ci_par_at_1">
-        <Uri Annotation="wikipedia">
-          <![CDATA[https://zh.wikipedia.org/zh-cn/Fake_Page]]>
+        <Uri Annotation="{annotation}">
+          <![CDATA[{url}]]>
         </Uri>
       </ContactInformation>
     """
@@ -3303,17 +3286,6 @@ class ValidURIAnnotationTest(absltest.TestCase):
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
 
-  def test_fb_annotation_succeeds(self):
-    root_string = """
-      <ContactInformation label="ci_par_at_1">
-        <Uri Annotation="personal-facebook">
-          <![CDATA[https://www.fb.com/example]]>
-        </Uri>
-      </ContactInformation>
-    """
-
-    self.validator.check(etree.fromstring(root_string))
-
   def test_incorrect_fb_annotation_warns(self):
     root_string = """
       <ContactInformation label="ci_par_at_1">
@@ -3334,17 +3306,6 @@ class ValidURIAnnotationTest(absltest.TestCase):
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
 
-  def test_x_annotation_succeeds(self):
-    root_string = """
-      <ContactInformation label="ci_par_at_1">
-        <Uri Annotation="personal-twitter">
-          <![CDATA[https://www.x.com/example]]>
-        </Uri>
-      </ContactInformation>
-    """
-
-    self.validator.check(etree.fromstring(root_string))
-
   def test_incorrect_x_annotation_warns(self):
     root_string = """
       <ContactInformation label="ci_par_at_1">
@@ -3364,39 +3325,6 @@ class ValidURIAnnotationTest(absltest.TestCase):
         "'official-x' is not a valid annotation.",
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Uri")
-
-  def test_whatsapp_annotation_succeeds(self):
-    root_string = """
-      <ContactInformation label="ci_par_at_1">
-        <Uri Annotation="personal-whatsapp">
-          <![CDATA[https://www.whatsapp.com/example]]>
-        </Uri>
-      </ContactInformation>
-    """
-
-    self.validator.check(etree.fromstring(root_string))
-
-  def test_office_contact_form_annotation_succeeds(self):
-    root_string = """
-      <ContactInformation label="ci_par_at_1">
-        <Uri Annotation="office-contact_form">
-          <![CDATA[https://www.whitehouse.gov/contact-us]]>
-        </Uri>
-      </ContactInformation>
-    """
-
-    self.validator.check(etree.fromstring(root_string))
-
-  def test_candidate_image_in_contact_information_succeeds(self):
-    root_string = """
-      <ContactInformation label="ci_par_at_1">
-        <Uri Annotation="candidate-image">
-          <![CDATA[https://www.parlament.gv.at/test.jpg]]>
-        </Uri>
-      </ContactInformation>
-    """
-
-    self.validator.check(etree.fromstring(root_string))
 
   def test_facebook_annotation_on_non_facebook_url_fails(self):
     root_string = """
@@ -3561,7 +3489,7 @@ class OnlyOneCandidateImagePerPersonTest(absltest.TestCase):
     )
 
 
-class UniqueCandidateImageUrisTest(absltest.TestCase):
+class UniqueCandidateImageUrisTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -3572,15 +3500,33 @@ class UniqueCandidateImageUrisTest(absltest.TestCase):
 
     self.assertEqual(elements, ["tree"])
 
-  def test_valid_unique_candidate_image_uris_succeeds(self):
-    root_string = """
+  @parameterized.named_parameters(
+      (
+          "valid_unique_candidate_image_uris",
+          "candidate-image",
+          "https://fake.com/1.jpg",
+          "https://fake.com/2.jpg",
+      ),
+      (
+          "image_uris_without_candidate_image_annotation",
+          "other-image",
+          "https://fake.com/1.jpg",
+          "https://fake.com/1.jpg",
+      ),
+      ("empty_image_uri", "candidate-image", "", ""),
+      ("whitespace_image_uri", "candidate-image", "   ", "   "),
+  )
+  def test_no_shared_candidate_image_uri_succeeds(
+      self, annotation, first_image_uri, second_image_uri
+  ):
+    root_string = f"""
       <ElectionReport>
         <PersonCollection>
           <Person objectId="per1">
-            <ImageUri Annotation="candidate-image">https://fake.com/1.jpg</ImageUri>
+            <ImageUri Annotation="{annotation}">{first_image_uri}</ImageUri>
           </Person>
           <Person objectId="per2">
-            <ImageUri Annotation="candidate-image">https://fake.com/2.jpg</ImageUri>
+            <ImageUri Annotation="{annotation}">{second_image_uri}</ImageUri>
           </Person>
         </PersonCollection>
       </ElectionReport>
@@ -3615,63 +3561,6 @@ class UniqueCandidateImageUrisTest(absltest.TestCase):
         "Candidate image URI 'https://fake.com/1.jpg' is shared by multiple"
         " people: [per1, per2].",
     )
-
-  def test_image_uris_without_candidate_image_annotation_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <PersonCollection>
-          <Person objectId="per1">
-            <ImageUri Annotation="other-image">https://fake.com/1.jpg</ImageUri>
-          </Person>
-          <Person objectId="per2">
-            <ImageUri Annotation="other-image">https://fake.com/1.jpg</ImageUri>
-          </Person>
-        </PersonCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.ElementTree(
-        etree.fromstring(root_string)
-    )
-
-    self.validator.check()
-
-  def test_empty_image_uri_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <PersonCollection>
-          <Person objectId="per1">
-            <ImageUri Annotation="candidate-image"></ImageUri>
-          </Person>
-          <Person objectId="per2">
-            <ImageUri Annotation="candidate-image"></ImageUri>
-          </Person>
-        </PersonCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.ElementTree(
-        etree.fromstring(root_string)
-    )
-
-    self.validator.check()
-
-  def test_whitespace_image_uri_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <PersonCollection>
-          <Person objectId="per1">
-            <ImageUri Annotation="candidate-image">   </ImageUri>
-          </Person>
-          <Person objectId="per2">
-            <ImageUri Annotation="candidate-image">   </ImageUri>
-          </Person>
-        </PersonCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.ElementTree(
-        etree.fromstring(root_string)
-    )
-
-    self.validator.check()
 
   def test_election_report_with_no_person_collection_is_valid_succeeds(self):
     root_string = "<ElectionReport></ElectionReport>"
