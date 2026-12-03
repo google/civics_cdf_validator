@@ -3595,7 +3595,7 @@ class UniqueCandidateImageUrisTest(parameterized.TestCase):
     )
 
 
-class ValidJurisdictionIDTest(absltest.TestCase):
+class ValidJurisdictionIDTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -3632,10 +3632,46 @@ class ValidJurisdictionIDTest(absltest.TestCase):
 
     self.assertEqual(reference_values, {"ru-gpu1", "ru-gpu2"})
 
-  def test_a_set_of_jurisdiction_ids_from_given_tree_external_identifier_succeeds(
-      self,
+  @parameterized.named_parameters(
+      (
+          "jurisdiction_id_from_valid_external_id_returned",
+          """
+          <Type>other</Type>
+          <OtherType>jurisdiction-id</OtherType>
+          <Value>ru-gpu3</Value>
+          """,
+          {"ru-gpu2", "ru-gpu3"},
+      ),
+      (
+          "jurisdiction_id_from_external_id_without_type_ignored",
+          """
+          <OtherType>jurisdiction-id</OtherType>
+          <Value>ru-gpu3</Value>
+          """,
+          {"ru-gpu2"},
+      ),
+      (
+          "jurisdiction_id_from_external_id_with_invalid_other_type_ignored",
+          """
+          <Type>other</Type>
+          <OtherType>district-id</OtherType>
+          <Value>ru-gpu3</Value>
+          """,
+          {"ru-gpu2"},
+      ),
+      (
+          "jurisdiction_id_from_external_id_without_value_element_ignored",
+          """
+          <Type>other</Type>
+          <OtherType>jurisdiction-id</OtherType>
+          """,
+          {"ru-gpu2"},
+      ),
+  )
+  def test_jurisdiction_ids_from_external_identifier_succeeds(
+      self, external_identifier_fields, expected_values
   ):
-    root_string = """
+    root_string = f"""
       <ElectionReport>
         <OfficeCollection>
           <Office objectId="off1">
@@ -3644,9 +3680,7 @@ class ValidJurisdictionIDTest(absltest.TestCase):
           <Office>
             <ExternalIdentifiers>
               <ExternalIdentifier>
-                <Type>other</Type>
-                <OtherType>jurisdiction-id</OtherType>
-                <Value>ru-gpu3</Value>
+                {external_identifier_fields}
               </ExternalIdentifier>
             </ExternalIdentifiers>
           </Office>
@@ -3658,85 +3692,7 @@ class ValidJurisdictionIDTest(absltest.TestCase):
     )
     reference_values = self.validator._gather_reference_values()
 
-    self.assertEqual(reference_values, {"ru-gpu2", "ru-gpu3"})
-
-  def test_external_identifier_without_type_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <OfficeCollection>
-          <Office objectId="off1">
-            <AdditionalData type="jurisdiction-id">ru-gpu2</AdditionalData>
-          </Office>
-          <Office>
-            <ExternalIdentifiers>
-              <ExternalIdentifier>
-                <OtherType>jurisdiction-id</OtherType>
-                <Value>ru-gpu3</Value>
-              </ExternalIdentifier>
-            </ExternalIdentifiers>
-          </Office>
-        </OfficeCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.ElementTree(
-        etree.fromstring(root_string)
-    )
-    reference_values = self.validator._gather_reference_values()
-
-    self.assertEqual(reference_values, {"ru-gpu2"})
-
-  def test_external_identifier_without_other_type_not_jurisdiction_id_succeeds(
-      self,
-  ):
-    root_string = """
-      <ElectionReport>
-        <OfficeCollection>
-          <Office objectId="off1">
-            <AdditionalData type="jurisdiction-id">ru-gpu2</AdditionalData>
-          </Office>
-          <Office>
-            <ExternalIdentifiers>
-              <ExternalIdentifier>
-                <Type>other</Type>
-                <OtherType>district-id</OtherType>
-                <Value>ru-gpu3</Value>
-              </ExternalIdentifier>
-            </ExternalIdentifiers>
-          </Office>
-        </OfficeCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.ElementTree(
-        etree.fromstring(root_string)
-    )
-    reference_values = self.validator._gather_reference_values()
-
-    self.assertEqual(reference_values, {"ru-gpu2"})
-
-  def test_external_identifier_without_value_element_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <OfficeCollection>
-          <Office objectId="off1">
-            <AdditionalData type="jurisdiction-id">ru-gpu2</AdditionalData>
-          </Office>
-          <Office>
-            <ExternalIdentifiers>
-              <ExternalIdentifier>
-                <Type>other</Type>
-                <OtherType>jurisdiction-id</OtherType>
-              </ExternalIdentifier>
-            </ExternalIdentifiers>
-          </Office>
-        </OfficeCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.ElementTree(
-        etree.fromstring(root_string)
-    )
-    reference_values = self.validator._gather_reference_values()
-
-    self.assertEqual(reference_values, {"ru-gpu2"})
+    self.assertEqual(reference_values, expected_values)
 
   def test_removes_duplicates_if_multiple_offices_have_same_jurisdiction_succeeds(
       self,
@@ -3917,7 +3873,7 @@ class OfficesHaveValidOfficeRoleTest(absltest.TestCase):
     )
 
 
-class DiplomaticOfficesHaveCorrespondingGpUnitsSetTest(absltest.TestCase):
+class DiplomaticOfficesHaveCorrespondingGpUnitsSetTest(parameterized.TestCase):
 
   def setUp(self):
     super(DiplomaticOfficesHaveCorrespondingGpUnitsSetTest, self).setUp()
@@ -3972,33 +3928,21 @@ class DiplomaticOfficesHaveCorrespondingGpUnitsSetTest(absltest.TestCase):
 
     self.validator.check(element)
 
-  def test_diplomat_office_without_states_fails(self):
-    test_string = """
+  @parameterized.named_parameters(
+      ("diplomat_office_without_states", ""),
+      (
+          "diplomat_office_with_empty_states",
+          """
+          <DiplomatSendingStateId>   </DiplomatSendingStateId>
+          <DiplomatReceivingStateId></DiplomatReceivingStateId>
+          """,
+      ),
+  )
+  def test_diplomat_office_without_state_ids_fails(self, state_ids):
+    test_string = f"""
       <Office objectId="off-fake-1">
         <Role>diplomat</Role>
-      </Office>
-    """
-    element = etree.fromstring(test_string)
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(element)
-
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Office with role 'diplomat' must have at least one of"
-        " DiplomatSendingStateId or DiplomatReceivingStateId set.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"),
-        "off-fake-1",
-    )
-
-  def test_diplomat_office_with_empty_states_fails(self):
-    test_string = """
-      <Office objectId="off-fake-1">
-        <Role>diplomat</Role>
-        <DiplomatSendingStateId>   </DiplomatSendingStateId>
-        <DiplomatReceivingStateId></DiplomatReceivingStateId>
+        {state_ids}
       </Office>
     """
     element = etree.fromstring(test_string)
