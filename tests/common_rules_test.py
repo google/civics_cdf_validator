@@ -4125,7 +4125,7 @@ class GpUnitsCyclesRefsValidationTest(absltest.TestCase):
     )
 
 
-class ValidPartyLeadershipDatesTest(absltest.TestCase):
+class ValidPartyLeadershipDatesTest(parameterized.TestCase):
 
   def setUp(self):
     super(ValidPartyLeadershipDatesTest, self).setUp()
@@ -4135,21 +4135,14 @@ class ValidPartyLeadershipDatesTest(absltest.TestCase):
   def test_party_leadership_elements_succeeds(self):
     self.assertEqual(self.validator.elements(), ["Leadership"])
 
-  def test_invalid_start_date_fails(self):
-    party_leadership_string = """
+  @parameterized.named_parameters(
+      ("invalid_start_date", "StartDate"),
+      ("invalid_end_date", "EndDate"),
+  )
+  def test_invalid_date_fails(self, date_tag):
+    party_leadership_string = f"""
       <PartyLeadership>
-        <StartDate>I am invalid!</StartDate>
-      </PartyLeadership>
-    """
-    party_leadership = etree.fromstring(party_leadership_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(party_leadership)
-
-  def test_invalid_end_date_fails(self):
-    party_leadership_string = """
-      <PartyLeadership>
-        <EndDate>I am invalid!</EndDate>
+        <{date_tag}>I am invalid!</{date_tag}>
       </PartyLeadership>
     """
     party_leadership = etree.fromstring(party_leadership_string)
@@ -4221,7 +4214,7 @@ class ValidPartyLeadershipDatesTest(absltest.TestCase):
     )
 
 
-class GpUnitsHaveInternationalizedNameTest(absltest.TestCase):
+class GpUnitsHaveInternationalizedNameTest(parameterized.TestCase):
 
   def setUp(self):
     super(GpUnitsHaveInternationalizedNameTest, self).setUp()
@@ -4299,47 +4292,23 @@ class GpUnitsHaveInternationalizedNameTest(absltest.TestCase):
         context.exception.log_entry[0].elements[0].tag, "InternationalizedName"
     )
 
-  def test_internationalized_name_no_text_fails(self):
-    root_string = """
+  @parameterized.named_parameters(
+      ("internationalized_name_no_text", '<Text language="en"></Text>'),
+      (
+          "internationalized_name_text_value_is_whitespace",
+          '<Text language="en">                 </Text>',
+      ),
+      (
+          "one_text_element_does_not_have_value",
+          '<Text language="en">Russia</Text><Text language="ru"></Text>',
+      ),
+  )
+  def test_internationalized_name_text_without_value_fails(self, texts):
+    root_string = f"""
     <GpUnit objectId="ru0002">
       <ComposingGpUnitIds>ru_temp_id</ComposingGpUnitIds>
       <InternationalizedName>
-        <Text language="en"></Text>
-      </InternationalizedName>
-    </GpUnit>
-    """
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(root_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "GpUnit InternationalizedName does not have a text value.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Text")
-
-  def test_internationalized_name_text_value_is_whitespace_fails(self):
-    root_string = """
-    <GpUnit objectId="ru0002">
-      <ComposingGpUnitIds>ru_temp_id</ComposingGpUnitIds>
-      <InternationalizedName>
-        <Text language="en">                 </Text>
-      </InternationalizedName>
-    </GpUnit>
-    """
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(root_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "GpUnit InternationalizedName does not have a text value.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Text")
-
-  def test_one_text_element_does_not_have_value_fails(self):
-    root_string = """
-    <GpUnit objectId="ru0002">
-      <ComposingGpUnitIds>ru_temp_id</ComposingGpUnitIds>
-      <InternationalizedName>
-        <Text language="en">Russia</Text>
-        <Text language="ru"></Text>
+        {texts}
       </InternationalizedName>
     </GpUnit>
     """
@@ -4462,7 +4431,7 @@ class MissingFieldsWarningTest(absltest.TestCase):
     )
 
 
-class PartySpanMultipleCountriesTest(absltest.TestCase):
+class PartySpanMultipleCountriesTest(parameterized.TestCase):
 
   def setUp(self):
     super(PartySpanMultipleCountriesTest, self).setUp()
@@ -4616,58 +4585,30 @@ class PartySpanMultipleCountriesTest(absltest.TestCase):
 
     validator.check(element)
 
-  def test_multiple_countries_are_referenced_warns(self):
-    election_string = """
-      <ElectionReport>
-        <Election>
-          <GpUnitCollection>
-            <GpUnit objectId="ru0001">
-              <ExternalIdentifiers>
-                <ExternalIdentifier>
-                  <Type>ocd-id</Type>
-                  <Value>ocd-division/country:us</Value>
-                </ExternalIdentifier>
-              </ExternalIdentifiers>
-            </GpUnit>
-            <GpUnit objectId="ru0003">
-              <ExternalIdentifiers>
-                <ExternalIdentifier>
-                  <Type>ocd-id</Type>
-                  <Value>ocd-division/country:fr</Value>
-                </ExternalIdentifier>
-              </ExternalIdentifiers>
-            </GpUnit>
-          </GpUnitCollection>
-          <PartyCollection>
-            <Party>
-              <PartyScopeGpUnitIds>ru0001 ru0003</PartyScopeGpUnitIds>
-            </Party>
-          </PartyCollection>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(election_string)
-    validator = common_rules.PartySpanMultipleCountries(election_tree)
-    element = election_tree.find(
-        "Election//PartyCollection//Party//PartyScopeGpUnitIds"
-    )
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      validator.check(element)
-    self.assertIn("ru0001", context.exception.log_entry[0].message)
-    self.assertIn("ru0003", context.exception.log_entry[0].message)
-
-  def test_multiple_countries_are_referenced_with_composition_warns(
-      self,
+  @parameterized.named_parameters(
+      (
+          "multiple_countries_are_referenced",
+          "ru0001",
+          "ocd-division/country:us",
+      ),
+      (
+          "multiple_countries_are_referenced_with_composition",
+          "ru0002",
+          "ocd-division/country:us/state:va",
+      ),
+  )
+  def test_multiple_countries_are_referenced_warns(
+      self, us_gpunit_id, us_ocd_id
   ):
-    election_string = """
+    election_string = f"""
       <ElectionReport>
         <Election>
           <GpUnitCollection>
-            <GpUnit objectId="ru0002">
+            <GpUnit objectId="{us_gpunit_id}">
               <ExternalIdentifiers>
                 <ExternalIdentifier>
                   <Type>ocd-id</Type>
-                  <Value>ocd-division/country:us/state:va</Value>
+                  <Value>{us_ocd_id}</Value>
                 </ExternalIdentifier>
               </ExternalIdentifiers>
             </GpUnit>
@@ -4682,7 +4623,7 @@ class PartySpanMultipleCountriesTest(absltest.TestCase):
           </GpUnitCollection>
           <PartyCollection>
             <Party>
-              <PartyScopeGpUnitIds>ru0002 ru0003</PartyScopeGpUnitIds>
+              <PartyScopeGpUnitIds>{us_gpunit_id} ru0003</PartyScopeGpUnitIds>
             </Party>
           </PartyCollection>
         </Election>
@@ -4695,7 +4636,7 @@ class PartySpanMultipleCountriesTest(absltest.TestCase):
     )
     with self.assertRaises(loggers.ElectionWarning) as context:
       validator.check(element)
-    self.assertIn("ru0002", context.exception.log_entry[0].message)
+    self.assertIn(us_gpunit_id, context.exception.log_entry[0].message)
     self.assertIn("ru0003", context.exception.log_entry[0].message)
 
   def test_multiple_gp_units_per_country_are_grouped_in_message_warns(self):
@@ -4799,7 +4740,7 @@ class PartySpanMultipleCountriesTest(absltest.TestCase):
     )
 
 
-class NonExecutiveOfficeShouldHaveGovernmentBodyTest(absltest.TestCase):
+class NonExecutiveOfficeShouldHaveGovernmentBodyTest(parameterized.TestCase):
 
   def setUp(self):
     super(NonExecutiveOfficeShouldHaveGovernmentBodyTest, self).setUp()
@@ -4828,8 +4769,17 @@ class NonExecutiveOfficeShouldHaveGovernmentBodyTest(absltest.TestCase):
   def test_post_split_office_elements_succeeds(self):
     self.assertEqual(self.post_office_split_validator.elements(), ["Office"])
 
-  def test_non_exec_office_without_government_body_raises_info(self):
-    office_string = """
+  @parameterized.named_parameters(
+      ("non_exec_office_without_government_body", ""),
+      (
+          "non_exec_office_with_empty_government_body_ids",
+          "<GovernmentBodyIds>   </GovernmentBodyIds>",
+      ),
+  )
+  def test_non_exec_office_missing_government_body_raises_info(
+      self, government_body_ids
+  ):
+    office_string = f"""
       <Office>
         <ExternalIdentifiers>
           <ExternalIdentifier>
@@ -4838,6 +4788,7 @@ class NonExecutiveOfficeShouldHaveGovernmentBodyTest(absltest.TestCase):
             <Value>senate</Value>
           </ExternalIdentifier>
         </ExternalIdentifiers>
+        {government_body_ids}
       </Office>
     """
 
@@ -4849,51 +4800,19 @@ class NonExecutiveOfficeShouldHaveGovernmentBodyTest(absltest.TestCase):
         " body.",
     )
 
-  def test_post_split_non_exec_office_without_government_body_raises_info(
-      self,
+  @parameterized.named_parameters(
+      ("post_split_non_exec_office_without_government_body", ""),
+      (
+          "post_split_non_exec_office_with_empty_government_body_ids",
+          "<GovernmentBodyIds>   </GovernmentBodyIds>",
+      ),
+  )
+  def test_post_split_non_exec_office_missing_government_body_raises_info(
+      self, government_body_ids
   ):
-    office_string = """
+    office_string = f"""
       <Office>
-        <Role>senate</Role>
-      </Office>
-    """
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.post_office_split_validator.check(etree.fromstring(office_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Non-Head of Government/State Office element is missing a government"
-        " body.",
-    )
-
-  def test_non_exec_office_with_empty_government_body_ids_raises_info(self):
-    office_string = """
-      <Office>
-        <ExternalIdentifiers>
-          <ExternalIdentifier>
-            <Type>other</Type>
-            <OtherType>office-role</OtherType>
-            <Value>senate</Value>
-          </ExternalIdentifier>
-        </ExternalIdentifiers>
-        <GovernmentBodyIds>   </GovernmentBodyIds>
-      </Office>
-    """
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.gov_validator.check(etree.fromstring(office_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Non-Head of Government/State Office element is missing a government"
-        " body.",
-    )
-
-  def test_post_split_non_exec_office_with_empty_government_body_ids_raises_info(
-      self,
-  ):
-    office_string = """
-      <Office>
-        <GovernmentBodyIds>   </GovernmentBodyIds>
+        {government_body_ids}
         <Role>senate</Role>
       </Office>
     """
@@ -5287,7 +5206,7 @@ class MultipleInternationalizedTextWithSameLanguageCodeTest(
     )
 
 
-class DeprecatedPartyLeadershipSchemaTest(absltest.TestCase):
+class DeprecatedPartyLeadershipSchemaTest(parameterized.TestCase):
 
   def setUp(self):
     super(DeprecatedPartyLeadershipSchemaTest, self).setUp()
@@ -5312,34 +5231,17 @@ class DeprecatedPartyLeadershipSchemaTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(party_string))
 
-  def test_deprecated_party_leader_schema_fails(self):
-    party_string = """
+  @parameterized.named_parameters(
+      ("deprecated_party_leader_schema", "party-leader-id"),
+      ("deprecated_party_chair_schema", "party-chair-id"),
+  )
+  def test_deprecated_party_leadership_schema_fails(self, other_type):
+    party_string = f"""
       <Party objectId="party-id">
         <ExternalIdentifiers>
           <ExternalIdentifier>
             <Type>other</Type>
-            <OtherType>party-leader-id</OtherType>
-            <Value>person-id</Value>
-          </ExternalIdentifier>
-        </ExternalIdentifiers>
-      </Party>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(party_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Specifying party leadership via external identifiers is deprecated."
-        " Please use the PartyLeadership element instead.",
-    )
-
-  def test_deprecated_party_chair_schema_fails(self):
-    party_string = """
-      <Party objectId="party-id">
-        <ExternalIdentifiers>
-          <ExternalIdentifier>
-            <Type>other</Type>
-            <OtherType>party-chair-id</OtherType>
+            <OtherType>{other_type}</OtherType>
             <Value>person-id</Value>
           </ExternalIdentifier>
         </ExternalIdentifiers>
