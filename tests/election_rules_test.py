@@ -1522,7 +1522,7 @@ class SingularPartySelectionTest(parameterized.TestCase):
     )
 
 
-class ValidateDuplicateColorsTest(absltest.TestCase):
+class ValidateDuplicateColorsTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -1533,37 +1533,19 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
 
     self.assertEqual(elements, ["tree"])
 
-  def test_contest_with_party_with_no_color_warns(self):
-    test_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <ContestCollection>
-            <Contest xsi:type="PartyContest">
-              <BallotSelection>
-                <PartyIds>par0003</PartyIds>
-              </BallotSelection>
-            </Contest>
-          </ContestCollection>
-        </Election>
-        <PartyCollection>
-          <Party objectId="par0003"/>
-        </PartyCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.fromstring(test_string)
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.validator.check()
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Party (par0003) in PartyContest should have either Color or"
-        " Colors.DarkThemeColor and Colors.LightThemeColor set.",
-    )
-
-  def test_contest_with_party_with_dark_theme_color_but_no_light_theme_color_warns(
-      self,
-  ):
-    test_string = """
+  @parameterized.named_parameters(
+      ("no_color", ""),
+      (
+          "dark_theme_color_but_no_light_theme_color",
+          "<Colors><DarkThemeColor>000000</DarkThemeColor></Colors>",
+      ),
+      (
+          "light_theme_color_but_no_dark_theme_color",
+          "<Colors><LightThemeColor>000000</LightThemeColor></Colors>",
+      ),
+  )
+  def test_contest_with_party_with_missing_colors_warns(self, colors):
+    test_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
           <ContestCollection>
@@ -1576,42 +1558,7 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         </Election>
         <PartyCollection>
           <Party objectId="par0003">
-            <Colors>
-              <DarkThemeColor>000000</DarkThemeColor>
-            </Colors>
-          </Party>
-        </PartyCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.fromstring(test_string)
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.validator.check()
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Party (par0003) in PartyContest should have either Color or"
-        " Colors.DarkThemeColor and Colors.LightThemeColor set.",
-    )
-
-  def test_contest_with_party_with_light_theme_color_but_no_dark_theme_color_warns(
-      self,
-  ):
-    test_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <ContestCollection>
-            <Contest xsi:type="PartyContest">
-              <BallotSelection>
-                <PartyIds>par0003</PartyIds>
-              </BallotSelection>
-            </Contest>
-          </ContestCollection>
-        </Election>
-        <PartyCollection>
-          <Party objectId="par0003">
-            <Colors>
-              <LightThemeColor>000000</LightThemeColor>
-            </Colors>
+            {colors}
           </Party>
         </PartyCollection>
       </ElectionReport>
@@ -1711,8 +1658,14 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
 
     self.validator.check()
 
-  def test_contest_with_parties_with_duplicate_dark_theme_colors_warns(self):
-    test_string = """
+  @parameterized.named_parameters(
+      ("dark_theme_colors", "DarkThemeColor", "LightThemeColor"),
+      ("light_theme_colors", "LightThemeColor", "DarkThemeColor"),
+  )
+  def test_contest_with_parties_with_duplicate_theme_colors_warns(
+      self, duplicate_field, unique_field
+  ):
+    test_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
           <ContestCollection>
@@ -1729,14 +1682,14 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
         <PartyCollection>
           <Party objectId="par0001">
             <Colors>
-              <DarkThemeColor>ff0000</DarkThemeColor>
-              <LightThemeColor>0000ff</LightThemeColor>
+              <{duplicate_field}>ff0000</{duplicate_field}>
+              <{unique_field}>0000ff</{unique_field}>
             </Colors>
           </Party>
           <Party objectId="par0002">
             <Colors>
-              <DarkThemeColor>FF0000</DarkThemeColor>
-              <LightThemeColor>00ff00</LightThemeColor>
+              <{duplicate_field}>FF0000</{duplicate_field}>
+              <{unique_field}>00ff00</{unique_field}>
             </Colors>
           </Party>
         </PartyCollection>
@@ -1748,53 +1701,7 @@ class ValidateDuplicateColorsTest(absltest.TestCase):
       self.validator.check()
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "Parties have the same DarkThemeColor ff0000.",
-    )
-    self.assertLen(context.exception.log_entry[0].elements, 2)
-    duplicated_parties = [
-        context.exception.log_entry[0].elements[0].get("objectId"),
-        context.exception.log_entry[0].elements[1].get("objectId"),
-    ]
-    self.assertEqual(duplicated_parties, ["par0001", "par0002"])
-
-  def test_contest_with_parties_with_duplicate_light_theme_colors_warns(self):
-    test_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <ContestCollection>
-            <Contest xsi:type="PartyContest">
-              <BallotSelection>
-                <PartyIds>par0001</PartyIds>
-              </BallotSelection>
-              <BallotSelection>
-                <PartyIds>par0002</PartyIds>
-              </BallotSelection>
-            </Contest>
-          </ContestCollection>
-        </Election>
-        <PartyCollection>
-          <Party objectId="par0001">
-            <Colors>
-              <DarkThemeColor>0000ff</DarkThemeColor>
-              <LightThemeColor>ff0000</LightThemeColor>
-            </Colors>
-          </Party>
-          <Party objectId="par0002">
-            <Colors>
-              <DarkThemeColor>00ff00</DarkThemeColor>
-              <LightThemeColor>FF0000</LightThemeColor>
-            </Colors>
-          </Party>
-        </PartyCollection>
-      </ElectionReport>
-    """
-    self.validator.election_tree = etree.fromstring(test_string)
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.validator.check()
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Parties have the same LightThemeColor ff0000.",
+        f"Parties have the same {duplicate_field} ff0000.",
     )
     self.assertLen(context.exception.log_entry[0].elements, 2)
     duplicated_parties = [
@@ -2047,7 +1954,7 @@ class MultipleCandidatesPointToTheSamePersonInTheSameContestTest(
     )
 
 
-class SelfDeclaredCandidateMethodTest(absltest.TestCase):
+class SelfDeclaredCandidateMethodTest(parameterized.TestCase):
 
   def setUp(self):
     super(SelfDeclaredCandidateMethodTest, self).setUp()
@@ -2058,8 +1965,14 @@ class SelfDeclaredCandidateMethodTest(absltest.TestCase):
 
     self.assertEqual(elements, ["Candidate"])
 
-  def test_valid_candidate_method_succeeds(self):
-    self_declared_method = """
+  @parameterized.named_parameters(
+      ("self_declared", "stable", "self-declared"),
+      ("qualified_check", "electoral-commission", "qualified"),
+  )
+  def test_valid_candidate_method_succeeds(
+      self, other_type, pre_election_status
+  ):
+    self_declared_method = f"""
         <Candidate objectId="can-1001-kenyatta">
           <BallotName>
             <Text language="en">Uhuru Kenyatta</Text>
@@ -2068,7 +1981,7 @@ class SelfDeclaredCandidateMethodTest(absltest.TestCase):
           <ExternalIdentifiers>
             <ExternalIdentifier>
               <Type>other</Type>
-              <OtherType>stable</OtherType>
+              <OtherType>{other_type}</OtherType>
               <Value>can-per-100</Value>
             </ExternalIdentifier>
           </ExternalIdentifiers>
@@ -2077,32 +1990,7 @@ class SelfDeclaredCandidateMethodTest(absltest.TestCase):
           <PartyId>par-jubilee</PartyId>
           <PersonId>per-001-kenyatta</PersonId>
           <PostElectionStatus>projected-winner</PostElectionStatus>
-          <PreElectionStatus>self-declared</PreElectionStatus>
-        </Candidate>
-    """
-
-    self.validator.check(etree.fromstring(self_declared_method))
-
-  def test_valid_qualified_check_method_succeeds(self):
-    self_declared_method = """
-        <Candidate objectId="can-1001-kenyatta">
-          <BallotName>
-            <Text language="en">Uhuru Kenyatta</Text>
-            <Text language="sw">Uhuru Kenyatta</Text>
-          </BallotName>
-          <ExternalIdentifiers>
-            <ExternalIdentifier>
-              <Type>other</Type>
-              <OtherType>electoral-commission</OtherType>
-              <Value>can-per-100</Value>
-            </ExternalIdentifier>
-          </ExternalIdentifiers>
-          <IsIncumbent>1</IsIncumbent>
-          <IsTopTicket>1</IsTopTicket>
-          <PartyId>par-jubilee</PartyId>
-          <PersonId>per-001-kenyatta</PersonId>
-          <PostElectionStatus>projected-winner</PostElectionStatus>
-          <PreElectionStatus>qualified</PreElectionStatus>
+          <PreElectionStatus>{pre_election_status}</PreElectionStatus>
         </Candidate>
     """
 
@@ -2151,7 +2039,7 @@ class SelfDeclaredCandidateMethodTest(absltest.TestCase):
     )
 
 
-class DuplicateContestNamesTest(absltest.TestCase):
+class DuplicateContestNamesTest(parameterized.TestCase):
 
   def setUp(self):
     super(DuplicateContestNamesTest, self).setUp()
@@ -2177,27 +2065,14 @@ class DuplicateContestNamesTest(absltest.TestCase):
 
     self.validator.check(election_tree)
 
-  def test_contest_is_missing_name_or_name_is_empty_missing_fails(
-      self,
-  ):
-    root_string = """
+  @parameterized.named_parameters(
+      ("missing", "<Contest/>"),
+      ("empty", "<Contest><Name></Name></Contest>"),
+  )
+  def test_contest_is_missing_name_or_name_is_empty_fails(self, contest):
+    root_string = f"""
       <ContestCollection>
-        <Contest/>
-      </ContestCollection>
-    """
-    election_tree = etree.fromstring(root_string)
-
-    with self.assertRaises(loggers.ElectionError):
-      self.validator.check(election_tree)
-
-  def test_contest_is_missing_name_or_name_is_empty_empty_fails(
-      self,
-  ):
-    root_string = """
-      <ContestCollection>
-        <Contest>
-          <Name></Name>
-        </Contest>
+        {contest}
       </ContestCollection>
     """
     election_tree = etree.fromstring(root_string)
