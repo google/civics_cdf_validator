@@ -4840,7 +4840,7 @@ class WinnerCountLimitTest(absltest.TestCase):
     )
 
 
-class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
+class SubsequentContestIdIsValidRelatedContestTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -4978,17 +4978,41 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
         context.exception.log_entry[0].message,
     )
 
-  def test_subsequent_contest_with_no_primary_party_ids_succeeds(self):
-    root_string = """
+  @parameterized.named_parameters(
+      (
+          "subsequent_contest_with_no_primary_party_ids",
+          "<PrimaryPartyIds>party1</PrimaryPartyIds>",
+          "",
+      ),
+      (
+          "subsequent_contest_with_same_end_date",
+          "<OfficeIds>office1</OfficeIds>",
+          "<OfficeIds>office1</OfficeIds>",
+      ),
+      ("contests_without_office_ids", "", ""),
+      (
+          "whitespace_office_ids_are_treated_as_missing",
+          "<OfficeIds>  </OfficeIds>",
+          "<OfficeIds>   </OfficeIds>",
+      ),
+  )
+  def test_compatible_subsequent_contest_succeeds(
+      self, contest_fields, subsequent_contest_fields
+  ):
+    root_string = f"""
       <ElectionReport>
         <Election>
           <ContestCollection>
             <Contest objectId="cc_123">
               <SubsequentContestId>cc_456</SubsequentContestId>
-              <PrimaryPartyIds>party1</PrimaryPartyIds>
+              {contest_fields}
             </Contest>
-            <Contest objectId="cc_456"/>
+            <Contest objectId="cc_456">
+              {subsequent_contest_fields}
+            </Contest>
           </ContestCollection>
+          <StartDate>2020-03-03</StartDate>
+          <EndDate>2020-03-03</EndDate>
         </Election>
       </ElectionReport>
     """
@@ -5109,69 +5133,6 @@ class SubsequentContestIdIsValidRelatedContestTest(absltest.TestCase):
         "Could not find SubsequentContest cc_missing referenced by Contest"
         " cc_123.",
     )
-
-  def test_subsequent_contest_with_same_end_date_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con-fake-1">
-              <SubsequentContestId>con-fake-2</SubsequentContestId>
-              <OfficeIds>off-fake</OfficeIds>
-            </Contest>
-            <Contest objectId="con-fake-2">
-              <OfficeIds>off-fake</OfficeIds>
-            </Contest>
-          </ContestCollection>
-          <StartDate>2020-03-03</StartDate>
-          <EndDate>2020-03-03</EndDate>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(root_string)
-
-    self.validator.check(election_tree)
-
-  def test_contests_without_office_ids_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con-fake-1">
-              <SubsequentContestId>con-fake-2</SubsequentContestId>
-            </Contest>
-            <Contest objectId="con-fake-2"/>
-          </ContestCollection>
-          <StartDate>2020-03-03</StartDate>
-          <EndDate>2020-03-03</EndDate>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(root_string)
-
-    self.validator.check(election_tree)
-
-  def test_whitespace_office_ids_are_treated_as_missing_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con-fake-1">
-              <SubsequentContestId>con-fake-2</SubsequentContestId>
-              <OfficeIds>  </OfficeIds>
-            </Contest>
-            <Contest objectId="con-fake-2">
-              <OfficeIds>   </OfficeIds>
-            </Contest>
-          </ContestCollection>
-          <StartDate>2020-03-03</StartDate>
-          <EndDate>2020-03-03</EndDate>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(root_string)
-
-    self.validator.check(election_tree)
 
   def test_only_subsequent_contest_has_primary_party_ids_fails(self):
     root_string = """
@@ -5787,7 +5748,7 @@ class ContestEndDateOccursAfterStartDateTest(absltest.TestCase):
 
 
 class ContestEndDateOccursBeforeSubsequentContestStartDateTest(
-    absltest.TestCase
+    parameterized.TestCase
 ):
 
   def setUp(self):
@@ -5866,10 +5827,14 @@ class ContestEndDateOccursBeforeSubsequentContestStartDateTest(
     self.validator.check(etree.fromstring(election_report_string))
     self.assertEmpty(self.validator.error_log)
 
-  def test_contest_with_end_date_same_as_subsequent_contest_start_date_succeeds(
-      self,
+  @parameterized.named_parameters(
+      ("end_date_same_as_subsequent_contest_start_date", "2023-05-19"),
+      ("end_date_before_subsequent_contest_start_date", "2023-05-20"),
+  )
+  def test_contest_with_end_date_not_after_subsequent_start_date_succeeds(
+      self, subsequent_contest_date
   ):
-    election_report_string = """
+    election_report_string = f"""
       <ElectionReport  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election>
           <ContestCollection>
@@ -5883,36 +5848,8 @@ class ContestEndDateOccursBeforeSubsequentContestStartDateTest(
             <Contest objectId="con2" xsi:type="CandidateContest">
               <OfficeIds>office2</OfficeIds>
               <PrimaryPartyIds>party1</PrimaryPartyIds>
-              <StartDate>2023-05-19</StartDate>
-              <EndDate>2023-05-19</EndDate>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-
-    self.validator.check(etree.fromstring(election_report_string))
-    self.assertEmpty(self.validator.error_log)
-
-  def test_contest_with_end_date_before_subsequent_contest_start_date_succeeds(
-      self,
-  ):
-    election_report_string = """
-      <ElectionReport  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con1" xsi:type="CandidateContest">
-              <OfficeIds>office1</OfficeIds>
-              <PrimaryPartyIds>party1</PrimaryPartyIds>
-              <SubsequentContestId>con2</SubsequentContestId>
-              <StartDate>2023-05-19</StartDate>
-              <EndDate>2023-05-19</EndDate>
-            </Contest>
-            <Contest objectId="con2" xsi:type="CandidateContest">
-              <OfficeIds>office2</OfficeIds>
-              <PrimaryPartyIds>party1</PrimaryPartyIds>
-              <StartDate>2023-05-20</StartDate>
-              <EndDate>2023-05-20</EndDate>
+              <StartDate>{subsequent_contest_date}</StartDate>
+              <EndDate>{subsequent_contest_date}</EndDate>
             </Contest>
           </ContestCollection>
         </Election>
@@ -6341,7 +6278,7 @@ class ValidatePollsCloseDatetimesTest(absltest.TestCase):
     )
 
 
-class ValidateResultsExpectedTest(absltest.TestCase):
+class ValidateResultsExpectedTest(parameterized.TestCase):
 
   def setUp(self):
     super(ValidateResultsExpectedTest, self).setUp()
@@ -6430,33 +6367,16 @@ class ValidateResultsExpectedTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(contest_string))
 
-  def test_results_expected_after_earliest_stage_succeeds(self):
-    contest_string = """
+  @parameterized.named_parameters(
+      ("results_expected_after_earliest_stage", "2023-11-07T22:00:00Z"),
+      ("results_expected_equals_earliest_stage", "2023-11-07T20:00:00Z"),
+  )
+  def test_results_expected_not_before_earliest_stage_succeeds(
+      self, results_expected
+  ):
+    contest_string = f"""
       <Contest objectId="con1">
-        <ResultsExpected>2023-11-07T22:00:00Z</ResultsExpected>
-        <ResultsReportingStageCollection>
-          <ResultsReportingStage>
-            <StageType>no-results</StageType>
-            <ExpectedStartDateTime>2023-11-07T18:00:00Z</ExpectedStartDateTime>
-          </ResultsReportingStage>
-          <ResultsReportingStage>
-            <StageType>preliminary</StageType>
-            <ExpectedStartDateTime>2023-11-07T20:00:00Z</ExpectedStartDateTime>
-          </ResultsReportingStage>
-          <ResultsReportingStage>
-            <StageType>official</StageType>
-            <ExpectedStartDateTime>2023-11-15T10:00:00Z</ExpectedStartDateTime>
-          </ResultsReportingStage>
-        </ResultsReportingStageCollection>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest_string))
-
-  def test_results_expected_equals_earliest_stage_succeeds(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <ResultsExpected>2023-11-07T20:00:00Z</ResultsExpected>
+        <ResultsExpected>{results_expected}</ResultsExpected>
         <ResultsReportingStageCollection>
           <ResultsReportingStage>
             <StageType>no-results</StageType>
@@ -6561,7 +6481,7 @@ class ValidateResultsExpectedTest(absltest.TestCase):
     )
 
 
-class ValidateResultsEmbargoEndTest(absltest.TestCase):
+class ValidateResultsEmbargoEndTest(parameterized.TestCase):
 
   def setUp(self):
     super(ValidateResultsEmbargoEndTest, self).setUp()
@@ -6650,25 +6570,16 @@ class ValidateResultsEmbargoEndTest(absltest.TestCase):
         " isoformat string: 'invalid-date'",
     )
 
-  def test_results_embargo_end_before_official_stage_succeeds(self):
-    contest_string = """
+  @parameterized.named_parameters(
+      ("results_embargo_end_before_official_stage", "2023-11-07T18:00:00Z"),
+      ("results_embargo_end_equals_official_stage", "2023-11-07T20:00:00Z"),
+  )
+  def test_results_embargo_end_not_after_official_stage_succeeds(
+      self, results_embargo_end
+  ):
+    contest_string = f"""
       <Contest objectId="con1">
-        <ResultsEmbargoEnd>2023-11-07T18:00:00Z</ResultsEmbargoEnd>
-        <ResultsReportingStageCollection>
-          <ResultsReportingStage>
-            <StageType>official</StageType>
-            <ExpectedStartDateTime>2023-11-07T20:00:00Z</ExpectedStartDateTime>
-          </ResultsReportingStage>
-        </ResultsReportingStageCollection>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest_string))
-
-  def test_results_embargo_end_equals_official_stage_succeeds(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <ResultsEmbargoEnd>2023-11-07T20:00:00Z</ResultsEmbargoEnd>
+        <ResultsEmbargoEnd>{results_embargo_end}</ResultsEmbargoEnd>
         <ResultsReportingStageCollection>
           <ResultsReportingStage>
             <StageType>official</StageType>
