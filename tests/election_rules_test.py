@@ -4584,7 +4584,7 @@ class ImproperCandidateContestTest(absltest.TestCase):
     )
 
 
-class WinnerCountLimitTest(absltest.TestCase):
+class WinnerCountLimitTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -4655,8 +4655,19 @@ class WinnerCountLimitTest(absltest.TestCase):
 
     self.validator.check(election_tree.find(".//Contest"))
 
-  def test_winner_count_exceeds_number_elected_fails(self):
-    election_string = """
+  @parameterized.named_parameters(
+      (
+          "winner_count_exceeds_number_elected",
+          "<NumberElected>1</NumberElected>",
+      ),
+      ("number_elected_is_missing_and_winner_count_exceeds_default", ""),
+      (
+          "number_elected_is_not_an_integer_uses_default",
+          "<NumberElected>two</NumberElected>",
+      ),
+  )
+  def test_winner_count_exceeds_number_elected_fails(self, number_elected):
+    election_string = f"""
       <ElectionReport>
         <Election>
           <CandidateCollection>
@@ -4669,7 +4680,7 @@ class WinnerCountLimitTest(absltest.TestCase):
           </CandidateCollection>
           <ContestCollection>
             <Contest objectId="cc1" type="CandidateContest">
-              <NumberElected>1</NumberElected>
+              {number_elected}
               <BallotSelection objectId="bs1" type="CandidateSelection">
                 <CandidateIds>can1</CandidateIds>
               </BallotSelection>
@@ -4717,83 +4728,6 @@ class WinnerCountLimitTest(absltest.TestCase):
     self.validator.setup()
 
     self.validator.check(election_tree.find(".//Contest"))
-
-  def test_number_elected_is_missing_and_winner_count_exceeds_default_fails(
-      self,
-  ):
-    election_string = """
-      <ElectionReport>
-        <Election>
-          <CandidateCollection>
-            <Candidate objectId="can1">
-              <PostElectionStatus>winner</PostElectionStatus>
-            </Candidate>
-            <Candidate objectId="can2">
-              <PostElectionStatus>projected-winner</PostElectionStatus>
-            </Candidate>
-          </CandidateCollection>
-          <ContestCollection>
-            <Contest objectId="cc1" type="CandidateContest">
-              <BallotSelection objectId="bs1" type="CandidateSelection">
-                <CandidateIds>can1</CandidateIds>
-              </BallotSelection>
-              <BallotSelection objectId="bs2" type="CandidateSelection">
-                <CandidateIds>can2</CandidateIds>
-              </BallotSelection>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(election_string)
-    self.validator.election_tree = election_tree
-    self.validator.setup()
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(election_tree.find(".//Contest"))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Contest cc1 has 2 candidates with PostElectionStatus of 'winner' or"
-        " 'projected-winner', which exceeds NumberElected: 1.",
-    )
-
-  def test_number_elected_is_not_an_integer_uses_default_fails(self):
-    election_string = """
-      <ElectionReport>
-        <Election>
-          <CandidateCollection>
-            <Candidate objectId="can1">
-              <PostElectionStatus>winner</PostElectionStatus>
-            </Candidate>
-            <Candidate objectId="can2">
-              <PostElectionStatus>winner</PostElectionStatus>
-            </Candidate>
-          </CandidateCollection>
-          <ContestCollection>
-            <Contest objectId="cc1" type="CandidateContest">
-              <BallotSelection objectId="bs1" type="CandidateSelection">
-                <CandidateIds>can1</CandidateIds>
-              </BallotSelection>
-              <BallotSelection objectId="bs2" type="CandidateSelection">
-                <CandidateIds>can2</CandidateIds>
-              </BallotSelection>
-              <NumberElected>two</NumberElected>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(election_string)
-    self.validator.election_tree = election_tree
-    self.validator.setup()
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(election_tree.find(".//Contest"))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Contest cc1 has 2 candidates with PostElectionStatus of 'winner' or"
-        " 'projected-winner', which exceeds NumberElected: 1.",
-    )
 
   def test_non_winner_statuses_succeeds(self):
     election_string = """
@@ -4951,19 +4885,35 @@ class SubsequentContestIdIsValidRelatedContestTest(parameterized.TestCase):
         context.exception.log_entry[0].message,
     )
 
-  def test_subsequent_contest_with_mismatched_primary_party_ids_fails(self):
-    root_string = """
+  @parameterized.named_parameters(
+      (
+          "subsequent_contest_with_mismatched_primary_party_ids",
+          "<PrimaryPartyIds>party1</PrimaryPartyIds>",
+          "<PrimaryPartyIds>party2</PrimaryPartyIds>",
+      ),
+      (
+          "only_subsequent_contest_has_primary_party_ids",
+          "",
+          "<PrimaryPartyIds>party1</PrimaryPartyIds>",
+      ),
+  )
+  def test_subsequent_contest_with_different_primary_party_ids_fails(
+      self, contest_fields, subsequent_contest_fields
+  ):
+    root_string = f"""
       <ElectionReport>
         <Election>
           <ContestCollection>
             <Contest objectId="cc_123">
               <SubsequentContestId>cc_456</SubsequentContestId>
-              <PrimaryPartyIds>party1</PrimaryPartyIds>
+              {contest_fields}
             </Contest>
             <Contest objectId="cc_456">
-              <PrimaryPartyIds>party2</PrimaryPartyIds>
+              {subsequent_contest_fields}
             </Contest>
           </ContestCollection>
+          <StartDate>2020-03-03</StartDate>
+          <EndDate>2020-03-03</EndDate>
         </Election>
       </ElectionReport>
     """
@@ -4972,10 +4922,10 @@ class SubsequentContestIdIsValidRelatedContestTest(parameterized.TestCase):
     with self.assertRaises(loggers.ElectionError) as context:
       self.validator.check(election_tree)
     self.assertLen(context.exception.log_entry, 1)
-    self.assertIn(
-        "Contest cc_123 references a subsequent contest with different primary "
-        "party ids",
+    self.assertEqual(
         context.exception.log_entry[0].message,
+        "Contest cc_123 references a subsequent contest with different"
+        " primary party ids.",
     )
 
   @parameterized.named_parameters(
@@ -5132,36 +5082,6 @@ class SubsequentContestIdIsValidRelatedContestTest(parameterized.TestCase):
         context.exception.log_entry[0].message,
         "Could not find SubsequentContest cc_missing referenced by Contest"
         " cc_123.",
-    )
-
-  def test_only_subsequent_contest_has_primary_party_ids_fails(self):
-    root_string = """
-      <ElectionReport>
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con-fake-1">
-              <SubsequentContestId>con-fake-2</SubsequentContestId>
-              <OfficeIds>off-fake</OfficeIds>
-            </Contest>
-            <Contest objectId="con-fake-2">
-              <OfficeIds>off-fake</OfficeIds>
-              <PrimaryPartyIds>par-fake</PrimaryPartyIds>
-            </Contest>
-          </ContestCollection>
-          <StartDate>2020-03-03</StartDate>
-          <EndDate>2020-03-03</EndDate>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(root_string)
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(election_tree)
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Contest con-fake-1 references a subsequent contest with different"
-        " primary party ids.",
     )
 
   def test_subsequent_contest_without_end_date_uses_election_end_date_succeeds(
