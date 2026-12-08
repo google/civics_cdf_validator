@@ -2239,7 +2239,7 @@ class DuplicateBallotTitleSeatPairTest(absltest.TestCase):
     )
 
 
-class ContestHasMultipleOfficesTest(absltest.TestCase):
+class ContestHasMultipleOfficesTest(parameterized.TestCase):
 
   def setUp(self):
     super(ContestHasMultipleOfficesTest, self).setUp()
@@ -2266,13 +2266,21 @@ class ContestHasMultipleOfficesTest(absltest.TestCase):
 
     self.validator.check(element.find("Election//ContestCollection//Contest"))
 
-  def test_multiple_offices_fail_warns(self):
-    root_string = """
+  @parameterized.named_parameters(
+      (
+          "multiple_offices",
+          "off-ar1-ara off-ar1-arb",
+          "Contest has more than one associated office.",
+      ),
+      ("no_offices", "", "Contest has no associated offices."),
+  )
+  def test_wrong_number_of_offices_warns(self, office_ids, expected_message):
+    root_string = f"""
       <ElectionReport>
         <Election>
           <ContestCollection>
             <Contest objectId="con123">
-              <OfficeIds>off-ar1-ara off-ar1-arb</OfficeIds>
+              <OfficeIds>{office_ids}</OfficeIds>
             </Contest>
           </ContestCollection>
         </Election>
@@ -2282,35 +2290,7 @@ class ContestHasMultipleOfficesTest(absltest.TestCase):
 
     with self.assertRaises(loggers.ElectionWarning) as context:
       self.validator.check(element.find("Election//ContestCollection//Contest"))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Contest has more than one associated office.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"),
-        "con123",
-    )
-
-  def test_no_offices_fail_warns(self):
-    root_string = """
-      <ElectionReport>
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con123">
-              <OfficeIds></OfficeIds>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    element = etree.fromstring(root_string)
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.validator.check(element.find("Election//ContestCollection//Contest"))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Contest has no associated offices.",
-    )
+    self.assertEqual(context.exception.log_entry[0].message, expected_message)
     self.assertEqual(
         context.exception.log_entry[0].elements[0].get("objectId"),
         "con123",
@@ -2345,14 +2325,20 @@ class VoteCountTypesCoherencyTest(parameterized.TestCase):
         ],
     )
 
-  def test_invalid_not_in_party_contest_succeeds(self):
-    contest = """
-      <Contest xsi:type="PartyContest"
+  @parameterized.named_parameters(
+      ("party_contest", "PartyContest", "seats-leading"),
+      ("candidate_contest", "CandidateContest", "candidate-votes"),
+  )
+  def test_vote_count_type_allowed_in_contest_succeeds(
+      self, contest_type, vote_count_type
+  ):
+    contest = f"""
+      <Contest xsi:type="{contest_type}"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <BallotSelection>
           <VoteCountsCollection>
             <VoteCounts>
-              <OtherType>seats-leading</OtherType>
+              <OtherType>{vote_count_type}</OtherType>
             </VoteCounts>
           </VoteCountsCollection>
         </BallotSelection>
@@ -2378,22 +2364,6 @@ class VoteCountTypesCoherencyTest(parameterized.TestCase):
     with self.assertRaises(loggers.ElectionError) as context:
       self.validator.check(etree.fromstring(contest))
     self.assertIn("candidate-votes", context.exception.log_entry[0].message)
-
-  def test_invalid_not_in_candidate_contest_succeeds(self):
-    contest = """
-      <Contest xsi:type="CandidateContest"
-          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <BallotSelection>
-          <VoteCountsCollection>
-            <VoteCounts>
-              <OtherType>candidate-votes</OtherType>
-            </VoteCounts>
-          </VoteCountsCollection>
-        </BallotSelection>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest))
 
   def test_non_invalid_vc_types_succeeds(self):
     # returns None if no VoteCount types
@@ -3124,7 +3094,7 @@ class ElectionStartDatesTest(absltest.TestCase):
     )
 
 
-class ElectionEndDatesInThePastTest(absltest.TestCase):
+class ElectionEndDatesInThePastTest(parameterized.TestCase):
 
   def setUp(self):
     super(ElectionEndDatesInThePastTest, self).setUp()
@@ -3225,23 +3195,15 @@ class ElectionEndDatesInThePastTest(absltest.TestCase):
     with self.assertRaises(loggers.ElectionError):
       self.validator.check(etree.fromstring(election_string))
 
-  def test_bounded_election_end_date_in_past_canceled_election_succeeds(self):
-    election_string = """
+  @parameterized.named_parameters(
+      ("canceled_election", "canceled"),
+      ("postponed_election", "postponed"),
+  )
+  def test_bounded_election_end_date_in_past_succeeds(self, date_status):
+    election_string = f"""
       <Election>
         <ElectionDateType>bounded</ElectionDateType>
-        <ElectionDateStatus>canceled</ElectionDateStatus>
-        <StartDate>2012-01-01</StartDate>
-        <EndDate>2023-01-01</EndDate>
-      </Election>
-    """
-
-    self.validator.check(etree.fromstring(election_string))
-
-  def test_bounded_election_end_date_in_past_postponed_election_succeeds(self):
-    election_string = """
-      <Election>
-        <ElectionDateType>bounded</ElectionDateType>
-        <ElectionDateStatus>postponed</ElectionDateStatus>
+        <ElectionDateStatus>{date_status}</ElectionDateStatus>
         <StartDate>2012-01-01</StartDate>
         <EndDate>2023-01-01</EndDate>
       </Election>
@@ -3352,7 +3314,7 @@ class ElectionEndDatesOccurAfterStartDatesTest(absltest.TestCase):
     )
 
 
-class ElectionDatesSpanContestDatesTest(absltest.TestCase):
+class ElectionDatesSpanContestDatesTest(parameterized.TestCase):
 
   def setUp(self):
     super(ElectionDatesSpanContestDatesTest, self).setUp()
@@ -3467,8 +3429,17 @@ class ElectionDatesSpanContestDatesTest(absltest.TestCase):
     self.validator.check(etree.fromstring(election_report_string))
     self.assertEmpty(self.validator.error_log)
 
-  def test_election_with_contest_missing_end_date_fails(self):
-    election_report_string = """
+  @parameterized.named_parameters(
+      ("contest_missing_end_date", "<StartDate>2023-05-19</StartDate>"),
+      (
+          "invalid_contest_start_date",
+          "<StartDate>2023-05-19</StartDate><EndDate>2023-05-30</EndDate>",
+      ),
+  )
+  def test_election_with_contest_start_date_before_election_fails(
+      self, contest_dates
+  ):
+    election_report_string = f"""
       <ElectionReport  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election objectId="election-1">
           <StartDate>2023-05-20</StartDate>
@@ -3477,7 +3448,7 @@ class ElectionDatesSpanContestDatesTest(absltest.TestCase):
             <Contest objectId="contest-1" xsi:type="CandidateContest">
               <OfficeIds>office-1</OfficeIds>
               <PrimaryPartyIds>party-1</PrimaryPartyIds>
-              <StartDate>2023-05-19</StartDate>
+              {contest_dates}
             </Contest>
           </ContestCollection>
         </Election>
@@ -3494,8 +3465,17 @@ class ElectionDatesSpanContestDatesTest(absltest.TestCase):
         " on or before any Contest start date.",
     )
 
-  def test_election_with_contest_missing_start_date_fails(self):
-    election_report_string = """
+  @parameterized.named_parameters(
+      ("contest_missing_start_date", "<EndDate>2023-05-31</EndDate>"),
+      (
+          "invalid_contest_end_date",
+          "<StartDate>2023-05-20</StartDate><EndDate>2023-05-31</EndDate>",
+      ),
+  )
+  def test_election_with_contest_end_date_after_election_fails(
+      self, contest_dates
+  ):
+    election_report_string = f"""
       <ElectionReport  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election objectId="election-1">
           <StartDate>2023-05-20</StartDate>
@@ -3504,63 +3484,7 @@ class ElectionDatesSpanContestDatesTest(absltest.TestCase):
             <Contest objectId="contest-1" xsi:type="CandidateContest">
               <OfficeIds>office-1</OfficeIds>
               <PrimaryPartyIds>party-1</PrimaryPartyIds>
-              <EndDate>2023-05-31</EndDate>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Contest contest-1 with end date 2023-05-31 occurs after Election"
-        " election-1 with end date 2023-05-30. Election end date should be on"
-        " or after any Contest end date.",
-    )
-
-  def test_election_with_invalid_contest_start_date_fails(self):
-    election_report_string = """
-      <ElectionReport  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election objectId="election-1">
-          <StartDate>2023-05-20</StartDate>
-          <EndDate>2023-05-30</EndDate>
-          <ContestCollection>
-            <Contest objectId="contest-1" xsi:type="CandidateContest">
-              <OfficeIds>office-1</OfficeIds>
-              <PrimaryPartyIds>party-1</PrimaryPartyIds>
-              <StartDate>2023-05-19</StartDate>
-              <EndDate>2023-05-30</EndDate>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Contest contest-1 with start date 2023-05-19 occurs before Election"
-        " election-1 with start date 2023-05-20. Election start date should be"
-        " on or before any Contest start date.",
-    )
-
-  def test_election_with_invalid_contest_end_date_fails(self):
-    election_report_string = """
-      <ElectionReport  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election objectId="election-1">
-          <StartDate>2023-05-20</StartDate>
-          <EndDate>2023-05-30</EndDate>
-          <ContestCollection>
-            <Contest objectId="contest-1" xsi:type="CandidateContest">
-              <OfficeIds>office-1</OfficeIds>
-              <PrimaryPartyIds>party-1</PrimaryPartyIds>
-              <StartDate>2023-05-20</StartDate>
-              <EndDate>2023-05-31</EndDate>
+              {contest_dates}
             </Contest>
           </ContestCollection>
         </Election>
@@ -3654,7 +3578,7 @@ class ElectionDatesSpanContestDatesTest(absltest.TestCase):
     )
 
 
-class ElectionTypesTest(absltest.TestCase):
+class ElectionTypesTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -3665,44 +3589,15 @@ class ElectionTypesTest(absltest.TestCase):
 
     self.assertEqual(elements, ["Election"])
 
-  def test_election_types_incompatible_primary_fails(self):
-    election_string = """
+  @parameterized.named_parameters(
+      ("primary", "primary"),
+      ("partisan_primary_open", "partisan-primary-open"),
+      ("partisan_primary_closed", "partisan-primary-closed"),
+  )
+  def test_election_types_incompatible_fails(self, primary_type):
+    election_string = f"""
       <Election>
-        <Type>primary</Type>
-        <Type>general</Type>
-      </Election>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_string))
-    self.assertIn(
-        "Election element has incompatible election-type values.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_election_types_incompatible_partisan_primary_open_fails(
-      self,
-  ):
-    election_string = """
-      <Election>
-        <Type>partisan-primary-open</Type>
-        <Type>general</Type>
-      </Election>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_string))
-    self.assertIn(
-        "Election element has incompatible election-type values.",
-        context.exception.log_entry[0].message,
-    )
-
-  def test_election_types_incompatible_partisan_primary_closed_fails(
-      self,
-  ):
-    election_string = """
-      <Election>
-        <Type>partisan-primary-closed</Type>
+        <Type>{primary_type}</Type>
         <Type>general</Type>
       </Election>
       """
