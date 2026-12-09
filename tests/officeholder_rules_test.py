@@ -6,13 +6,14 @@ import hashlib
 import io
 
 from absl.testing import absltest
+from absl.testing import parameterized
 from civics_cdf_validator import loggers
 from civics_cdf_validator.rulesets import officeholder_rules
 import freezegun
 from lxml import etree
 
 
-class PersonHasOfficeTest(absltest.TestCase):
+class PersonHasOfficeTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -139,37 +140,23 @@ class PersonHasOfficeTest(absltest.TestCase):
 
     self.validator.check()
 
-  def test_each_person_referenced_by_an_office_holder_tenure_succeeds(self):
-    root_string = io.BytesIO(b"""
-    <xml>
-      <PersonCollection>
-        <Person objectId="p1" />
-        <Person objectId="p2" />
-        <Person objectId="p3" />
-      </PersonCollection>
-      <OfficeHolderTenureCollection>
-        <OfficeHolderTenure>
-          <OfficeHolderPersonId>p1</OfficeHolderPersonId>
-        </OfficeHolderTenure>
-        <OfficeHolderTenure>
-          <OfficeHolderPersonId>p2</OfficeHolderPersonId>
-        </OfficeHolderTenure>
-        <OfficeHolderTenure>
-          <OfficeHolderPersonId>p3</OfficeHolderPersonId>
-        </OfficeHolderTenure>
-      </OfficeHolderTenureCollection>
-    </xml>
-    """)
-    self.validator.election_tree = etree.parse(root_string)
-
-    self.validator.check()
-
-  def test_extra_person_referenced_by_an_office_holder_tenure_succeeds(
-      self,
+  @parameterized.named_parameters(
+      ("each_person_referenced_by_an_office_holder_tenure", ""),
+      # NOTE: That all offices have valid Persons is
+      # checked by testOfficeMissingOfficeHolderPersonData
+      (
+          "extra_person_referenced_by_an_office_holder_tenure",
+          """
+          <OfficeHolderTenure>
+            <OfficeHolderPersonId>p4</OfficeHolderPersonId>
+          </OfficeHolderTenure>
+          """,
+      ),
+  )
+  def test_each_person_referenced_by_an_office_holder_tenure_succeeds(
+      self, extra_tenure
   ):
-    # NOTE: That all offices have valid Persons is
-    # checked by testOfficeMissingOfficeHolderPersonData
-    root_string = io.BytesIO(b"""
+    root_string = f"""
     <xml>
       <PersonCollection>
         <Person objectId="p1" />
@@ -186,13 +173,13 @@ class PersonHasOfficeTest(absltest.TestCase):
         <OfficeHolderTenure>
           <OfficeHolderPersonId>p3</OfficeHolderPersonId>
         </OfficeHolderTenure>
-        <OfficeHolderTenure>
-          <OfficeHolderPersonId>p4</OfficeHolderPersonId>
-        </OfficeHolderTenure>
+        {extra_tenure}
       </OfficeHolderTenureCollection>
     </xml>
-    """)
-    self.validator.election_tree = etree.parse(root_string)
+    """
+    self.validator.election_tree = etree.ElementTree(
+        etree.fromstring(root_string)
+    )
 
     self.validator.check()
 
@@ -574,7 +561,7 @@ class OfficeHolderTenureTermDatesTest(absltest.TestCase):
     )
 
 
-class OfficeTermDatesTest(absltest.TestCase):
+class OfficeTermDatesTest(parameterized.TestCase):
 
   def setUp(self):
     super(OfficeTermDatesTest, self).setUp()
@@ -606,20 +593,29 @@ class OfficeTermDatesTest(absltest.TestCase):
 
     self.date_validator.check(etree.fromstring(empty_office))
 
-  def test_offices_with_office_holder_person_ids_but_no_term_warns(
-      self,
-  ):
-    empty_office = """
+  @parameterized.named_parameters(
+      (
+          "offices_with_office_holder_person_ids_but_no_term",
+          "",
+          "The Office is missing a Term.",
+      ),
+      (
+          "start_date_not_assigned",
+          "<Term></Term>",
+          "The Office is missing a Term > StartDate.",
+      ),
+  )
+  def test_office_missing_term_data_warns(self, term, expected_message):
+    office_string = f"""
       <Office objectId="off1">
-        <OfficeHolderPersonIds>per1</OfficeHolderPersonIds>
+        <OfficeHolderPersonIds>per0</OfficeHolderPersonIds>
+        {term}
       </Office>
     """
 
     with self.assertRaises(loggers.ElectionWarning) as context:
-      self.date_validator.check(etree.fromstring(empty_office))
-    self.assertEqual(
-        context.exception.log_entry[0].message, "The Office is missing a Term."
-    )
+      self.date_validator.check(etree.fromstring(office_string))
+    self.assertEqual(context.exception.log_entry[0].message, expected_message)
     self.assertEqual(
         context.exception.log_entry[0].elements[0].get("objectId"), "off1"
     )
@@ -657,25 +653,6 @@ class OfficeTermDatesTest(absltest.TestCase):
     self.assertIn(
         "The end date must be the same or after the start date.",
         context.exception.log_entry[0].message,
-    )
-
-  def test_start_date_not_assigned_warns(self):
-    office_string = """
-      <Office objectId="off1">
-        <OfficeHolderPersonIds>per0</OfficeHolderPersonIds>
-        <Term>
-        </Term>
-      </Office>
-    """
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.date_validator.check(etree.fromstring(office_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "The Office is missing a Term > StartDate.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"), "off1"
     )
 
   def test_start_date_assigned_but_not_end_date_succeeds(self):
