@@ -5120,7 +5120,7 @@ class SubsequentContestIdIsValidRelatedContestTest(parameterized.TestCase):
     )
 
 
-class ComposingContestIdsTest(absltest.TestCase):
+class ComposingContestIdsTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -5184,17 +5184,33 @@ class ComposingContestIdsTest(absltest.TestCase):
         context.exception.log_entry[0].message,
     )
 
-  def test_composing_contest_with_mismatched_office_ids_fails(self):
-    root_string = """
+  @parameterized.named_parameters(
+      (
+          "composing_contest_with_mismatched_office_ids",
+          "<OfficeIds>office1</OfficeIds>",
+          "<OfficeIds>office2</OfficeIds>",
+          "office ids",
+      ),
+      (
+          "composing_contest_with_mismatched_primary_party_ids",
+          "<PrimaryPartyIds>party1</PrimaryPartyIds>",
+          "<PrimaryPartyIds>party2</PrimaryPartyIds>",
+          "primary party ids",
+      ),
+  )
+  def test_invalid_composing_contest_fails(
+      self, contest_fields, composing_contest_fields, mismatched_field
+  ):
+    root_string = f"""
       <ElectionReport>
         <Election>
           <ContestCollection>
             <Contest objectId="cc_456">
-              <OfficeIds>office2</OfficeIds>
+              {composing_contest_fields}
             </Contest>
             <Contest objectId="cc_123">
               <ComposingContestIds>cc_456</ComposingContestIds>
-              <OfficeIds>office1</OfficeIds>
+              {contest_fields}
             </Contest>
           </ContestCollection>
         </Election>
@@ -5204,35 +5220,10 @@ class ComposingContestIdsTest(absltest.TestCase):
 
     with self.assertRaises(loggers.ElectionError) as context:
       self.validator.check(election_tree)
-    self.assertIn(
-        "Contest cc_123 and composing contest cc_456 have different office ids",
+    self.assertEqual(
         context.exception.log_entry[0].message,
-    )
-
-  def test_composing_contest_with_mismatched_primary_party_ids_fails(self):
-    root_string = """
-      <ElectionReport>
-        <Election>
-          <ContestCollection>
-            <Contest objectId="cc_456">
-              <PrimaryPartyIds>party2</PrimaryPartyIds>
-            </Contest>
-            <Contest objectId="cc_123">
-              <ComposingContestIds>cc_456</ComposingContestIds>
-              <PrimaryPartyIds>party1</PrimaryPartyIds>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(root_string)
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(election_tree)
-    self.assertIn(
-        "Contest cc_123 and composing contest cc_456 have different primary "
-        "party ids",
-        context.exception.log_entry[0].message,
+        "Contest cc_123 and composing contest cc_456 have different"
+        f" {mismatched_field}.",
     )
 
   def test_composing_contests_reference_each_other_fails(self):
@@ -5283,34 +5274,27 @@ class ComposingContestIdsTest(absltest.TestCase):
         " cc_123.",
     )
 
-  def test_composing_contests_without_office_ids_succeeds(self):
-    root_string = """
+  @parameterized.named_parameters(
+      ("composing_contests_without_office_ids", "", ""),
+      (
+          "whitespace_office_ids_are_treated_as_missing",
+          "<OfficeIds>  </OfficeIds>",
+          "<OfficeIds>   </OfficeIds>",
+      ),
+  )
+  def test_missing_office_ids_succeeds(
+      self, contest_fields, composing_contest_fields
+  ):
+    root_string = f"""
       <ElectionReport>
         <Election>
           <ContestCollection>
-            <Contest objectId="con-fake-parent">
-              <ComposingContestIds>con-fake-child</ComposingContestIds>
+            <Contest objectId="cc_456">
+              {composing_contest_fields}
             </Contest>
-            <Contest objectId="con-fake-child"/>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    election_tree = etree.fromstring(root_string)
-
-    self.validator.check(election_tree)
-
-  def test_whitespace_office_ids_are_treated_as_missing_succeeds(self):
-    root_string = """
-      <ElectionReport>
-        <Election>
-          <ContestCollection>
-            <Contest objectId="con-fake-parent">
-              <ComposingContestIds>con-fake-child</ComposingContestIds>
-              <OfficeIds>  </OfficeIds>
-            </Contest>
-            <Contest objectId="con-fake-child">
-              <OfficeIds>   </OfficeIds>
+            <Contest objectId="cc_123">
+              <ComposingContestIds>cc_456</ComposingContestIds>
+              {contest_fields}
             </Contest>
           </ContestCollection>
         </Election>
@@ -5933,7 +5917,7 @@ class ContestStartDateContainsCorrespondingEndDateTest(absltest.TestCase):
     )
 
 
-class CandidateContestTypesAreCompatibleTest(absltest.TestCase):
+class CandidateContestTypesAreCompatibleTest(parameterized.TestCase):
 
   def setUp(self):
     super(CandidateContestTypesAreCompatibleTest, self).setUp()
@@ -5944,69 +5928,20 @@ class CandidateContestTypesAreCompatibleTest(absltest.TestCase):
 
     self.assertEqual(elements, ["CandidateContest"])
 
-  def test_contest_with_general_and_primary_types_fails(self):
-    election_report_string = """
+  @parameterized.named_parameters(
+      ("general_and_primary_types", "PRIMARY"),
+      ("general_and_partisan_primary_open_types", "PARTISAN-PRIMARY-OPEN"),
+      ("general_and_partisan_primary_closed_types", "PARTISAN-PRIMARY-CLOSED"),
+  )
+  def test_contest_with_general_and_primary_types_fails(self, primary_type):
+    election_report_string = f"""
       <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Election objectId="election-1">
           <ContestCollection>
             <Contest objectId="contest-1" xsi:type="CandidateContest">
               <Name>Fake Contest</Name>
               <Type>GENERAL</Type>
-              <Type>PRIMARY</Type>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    contest_element = etree.fromstring(election_report_string).find(
-        ".//ContestCollection/Contest"
-    )
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(contest_element)
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "CandidateContest contest-1 has incompatible type values. A contest"
-        " cannot have both a general and primary type.",
-    )
-
-  def test_contest_with_general_and_partisan_primary_open_types_fails(self):
-    election_report_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election objectId="election-1">
-          <ContestCollection>
-            <Contest objectId="contest-1" xsi:type="CandidateContest">
-              <Name>Fake Contest</Name>
-              <Type>GENERAL</Type>
-              <Type>PARTISAN-PRIMARY-OPEN</Type>
-            </Contest>
-          </ContestCollection>
-        </Election>
-      </ElectionReport>
-    """
-    contest_element = etree.fromstring(election_report_string).find(
-        ".//ContestCollection/Contest"
-    )
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(contest_element)
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "CandidateContest contest-1 has incompatible type values. A contest"
-        " cannot have both a general and primary type.",
-    )
-
-  def test_contest_with_general_and_partisan_primary_closed_types_fails(self):
-    election_report_string = """
-      <ElectionReport xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-        <Election objectId="election-1">
-          <ContestCollection>
-            <Contest objectId="contest-1" xsi:type="CandidateContest">
-              <Name>Fake Contest</Name>
-              <Type>GENERAL</Type>
-              <Type>PARTISAN-PRIMARY-CLOSED</Type>
+              <Type>{primary_type}</Type>
             </Contest>
           </ContestCollection>
         </Election>
