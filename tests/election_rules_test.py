@@ -5988,7 +5988,7 @@ class CandidateContestTypesAreCompatibleTest(parameterized.TestCase):
     )
 
 
-class ValidatePollsCloseDatetimesTest(absltest.TestCase):
+class ValidatePollsCloseDatetimesTest(parameterized.TestCase):
 
   def setUp(self):
     super(ValidatePollsCloseDatetimesTest, self).setUp()
@@ -6010,21 +6010,50 @@ class ValidatePollsCloseDatetimesTest(absltest.TestCase):
         ],
     )
 
-  def test_latest_after_earliest_succeeds(self):
-    contest_string = """
+  @parameterized.named_parameters(
+      (
+          "latest_after_earliest",
+          "<EarliestPollsClose>2023-11-07T18:00:00Z</EarliestPollsClose>",
+          "<LatestPollsClose>2023-11-07T20:00:00Z</LatestPollsClose>",
+      ),
+      (
+          "latest_equals_earliest",
+          "<EarliestPollsClose>2023-11-07T18:00:00Z</EarliestPollsClose>",
+          "<LatestPollsClose>2023-11-07T18:00:00Z</LatestPollsClose>",
+      ),
+      (
+          "missing_latest",
+          "<EarliestPollsClose>2023-11-07T18:00:00Z</EarliestPollsClose>",
+          "",
+      ),
+      (
+          "missing_earliest",
+          "",
+          "<LatestPollsClose>2023-11-07T20:00:00Z</LatestPollsClose>",
+      ),
+      (
+          "valid_datetimes_with_no_timezone",
+          "<EarliestPollsClose>2023-11-07T18:00:00</EarliestPollsClose>",
+          "<LatestPollsClose>2023-11-07T20:00:00</LatestPollsClose>",
+      ),
+      (
+          "valid_datetimes_with_timezone_offset",
+          "<EarliestPollsClose>2023-11-07T18:00:00-05:00</EarliestPollsClose>",
+          "<LatestPollsClose>2023-11-07T20:00:00-05:00</LatestPollsClose>",
+      ),
+      (
+          "valid_datetimes_with_space",
+          "<EarliestPollsClose> 2023-11-07T18:00:00Z </EarliestPollsClose>",
+          "<LatestPollsClose> 2023-11-07T20:00:00Z </LatestPollsClose>",
+      ),
+  )
+  def test_valid_polls_close_datetimes_succeeds(
+      self, earliest_polls_close, latest_polls_close
+  ):
+    contest_string = f"""
       <Contest objectId="con1">
-        <EarliestPollsClose>2023-11-07T18:00:00Z</EarliestPollsClose>
-        <LatestPollsClose>2023-11-07T20:00:00Z</LatestPollsClose>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest_string))
-
-  def test_latest_equals_earliest_succeeds(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <EarliestPollsClose>2023-11-07T18:00:00Z</EarliestPollsClose>
-        <LatestPollsClose>2023-11-07T18:00:00Z</LatestPollsClose>
+        {earliest_polls_close}
+        {latest_polls_close}
       </Contest>
     """
 
@@ -6046,29 +6075,17 @@ class ValidatePollsCloseDatetimesTest(absltest.TestCase):
         " EarliestPollsClose (2023-11-07T20:00:00Z) for Contest con1.",
     )
 
-  def test_missing_latest_succeeds(self):
-    contest_string = """
+  @parameterized.named_parameters(
+      ("invalid_earliest_datetime", "invalid-date", "2023-11-07T20:00:00Z"),
+      ("invalid_latest_datetime", "2023-11-07T18:00:00Z", "invalid-date"),
+  )
+  def test_invalid_polls_close_datetime_fails(
+      self, earliest_polls_close, latest_polls_close
+  ):
+    contest_string = f"""
       <Contest objectId="con1">
-        <EarliestPollsClose>2023-11-07T18:00:00Z</EarliestPollsClose>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest_string))
-
-  def test_missing_earliest_succeeds(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <LatestPollsClose>2023-11-07T20:00:00Z</LatestPollsClose>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest_string))
-
-  def test_invalid_earliest_datetime_fails(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <EarliestPollsClose>invalid-date</EarliestPollsClose>
-        <LatestPollsClose>2023-11-07T20:00:00Z</LatestPollsClose>
+        <EarliestPollsClose>{earliest_polls_close}</EarliestPollsClose>
+        <LatestPollsClose>{latest_polls_close}</LatestPollsClose>
       </Contest>
     """
 
@@ -6079,52 +6096,6 @@ class ValidatePollsCloseDatetimesTest(absltest.TestCase):
         "Invalid PollsClose datetime format in Contest con1: Invalid isoformat"
         " string: 'invalid-date'",
     )
-
-  def test_invalid_latest_datetime_fails(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <EarliestPollsClose>2023-11-07T18:00:00Z</EarliestPollsClose>
-        <LatestPollsClose>invalid-date</LatestPollsClose>
-      </Contest>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(contest_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Invalid PollsClose datetime format in Contest con1: Invalid isoformat"
-        " string: 'invalid-date'",
-    )
-
-  def test_valid_datetimes_with_no_timezone_succeeds(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <EarliestPollsClose>2023-11-07T18:00:00</EarliestPollsClose>
-        <LatestPollsClose>2023-11-07T20:00:00</LatestPollsClose>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest_string))
-
-  def test_valid_datetimes_with_timezone_offset_succeeds(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <EarliestPollsClose>2023-11-07T18:00:00-05:00</EarliestPollsClose>
-        <LatestPollsClose>2023-11-07T20:00:00-05:00</LatestPollsClose>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest_string))
-
-  def test_valid_datetimes_with_space_succeeds(self):
-    contest_string = """
-      <Contest objectId="con1">
-        <EarliestPollsClose> 2023-11-07T18:00:00Z </EarliestPollsClose>
-        <LatestPollsClose> 2023-11-07T20:00:00Z </LatestPollsClose>
-      </Contest>
-    """
-
-    self.validator.check(etree.fromstring(contest_string))
 
   def test_election_rules_include_validate_polls_close_datetimes(self):
     self.assertIn(
@@ -6830,29 +6801,17 @@ class ValidateResultReportingStagesTest(parameterized.TestCase):
 
     self.validator.check(collection_element)
 
-  def test_inherit_omitted_without_stages_fails(self):
-    collection_string = """
+  @parameterized.named_parameters(
+      ("inherit_omitted", ""),
+      (
+          "inherit_empty",
+          "<InheritFromComposedContest> </InheritFromComposedContest>",
+      ),
+  )
+  def test_inherit_omitted_or_empty_without_stages_fails(self, inherit_element):
+    collection_string = f"""
       <ResultsReportingStageCollection>
-      </ResultsReportingStageCollection>
-    """
-    collection_element = etree.fromstring(collection_string)
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(collection_element)
-
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        self._EMPTY_STAGES_ERROR,
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements, [collection_element]
-    )
-
-  def test_inherit_empty_without_stages_fails(self):
-    collection_string = """
-      <ResultsReportingStageCollection>
-        <InheritFromComposedContest> </InheritFromComposedContest>
+        {inherit_element}
       </ResultsReportingStageCollection>
     """
     collection_element = etree.fromstring(collection_string)
@@ -6892,64 +6851,21 @@ class ValidateResultReportingStagesTest(parameterized.TestCase):
         context.exception.log_entry[0].elements, [collection_element]
     )
 
-  def test_missing_no_results_stage_warns(self):
-    collection_string = """
+  @parameterized.named_parameters(
+      ("missing_no_results_stage", "preliminary", "official"),
+      ("missing_preliminary_and_official_stage", "no-results", "exit-polls"),
+      ("stage_with_empty_stage_type", "no-results", " "),
+  )
+  def test_two_stages_missing_required_types_warns(
+      self, first_stage_type, second_stage_type
+  ):
+    collection_string = f"""
       <ResultsReportingStageCollection>
         <ResultsReportingStage>
-          <StageType>preliminary</StageType>
+          <StageType>{first_stage_type}</StageType>
         </ResultsReportingStage>
         <ResultsReportingStage>
-          <StageType>official</StageType>
-        </ResultsReportingStage>
-      </ResultsReportingStageCollection>
-    """
-    collection_element = etree.fromstring(collection_string)
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.validator.check(collection_element)
-
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        self._MISSING_REQUIRED_STAGES_WARNING,
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements, [collection_element]
-    )
-
-  def test_missing_preliminary_and_official_stage_warns(self):
-    collection_string = """
-      <ResultsReportingStageCollection>
-        <ResultsReportingStage>
-          <StageType>no-results</StageType>
-        </ResultsReportingStage>
-        <ResultsReportingStage>
-          <StageType>exit-polls</StageType>
-        </ResultsReportingStage>
-      </ResultsReportingStageCollection>
-    """
-    collection_element = etree.fromstring(collection_string)
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.validator.check(collection_element)
-
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        self._MISSING_REQUIRED_STAGES_WARNING,
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements, [collection_element]
-    )
-
-  def test_stage_with_empty_stage_type_warns(self):
-    collection_string = """
-      <ResultsReportingStageCollection>
-        <ResultsReportingStage>
-          <StageType>no-results</StageType>
-        </ResultsReportingStage>
-        <ResultsReportingStage>
-          <StageType> </StageType>
+          <StageType>{second_stage_type}</StageType>
         </ResultsReportingStage>
       </ResultsReportingStageCollection>
     """
