@@ -343,7 +343,7 @@ class SqsQueueNameIsFullyQualifiedArnTest(parameterized.TestCase):
     )
 
 
-class SqsQueueNameRequiresS3SourceDirPathTest(absltest.TestCase):
+class SqsQueueNameRequiresS3SourceDirPathTest(parameterized.TestCase):
 
   def setUp(self):
     super(SqsQueueNameRequiresS3SourceDirPathTest, self).setUp()
@@ -375,28 +375,18 @@ class SqsQueueNameRequiresS3SourceDirPathTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(feed_string))
 
-  def test_sqs_queue_name_missing_source_dir_path_fails(self):
-    feed_string = """
+  @parameterized.named_parameters(
+      ("sqs_queue_name_missing_source_dir_path", ""),
+      (
+          "sqs_queue_name_non_s3_source_dir_path",
+          "<SourceDirPath>https://example.com/feed</SourceDirPath>",
+      ),
+  )
+  def test_sqs_queue_name_without_s3_path_fails(self, source_dir_path):
+    feed_string = f"""
       <Feed>
         <FeedId>test-feed</FeedId>
-        <SqsQueueName>arn:aws:sqs:us-east-1:123456789012:my-queue</SqsQueueName>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "If SqsQueueName is set, SourceDirPath must also be set and must be an"
-        " s3 path for feed test-feed.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
-
-  def test_sqs_queue_name_non_s3_source_dir_path_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SourceDirPath>https://example.com/feed</SourceDirPath>
+        {source_dir_path}
         <SqsQueueName>arn:aws:sqs:us-east-1:123456789012:my-queue</SqsQueueName>
       </Feed>
       """
@@ -481,8 +471,18 @@ class SqsQueueNamesAreUniqueTest(parameterized.TestCase):
   def test_valid_sqs_queue_names_succeeds(self, feed_collection_string: str):
     self.validator.check(etree.fromstring(feed_collection_string))
 
-  def test_duplicate_sqs_queue_names_fails(self):
-    feed_collection_string = """
+  @parameterized.named_parameters(
+      (
+          "duplicate_sqs_queue_names",
+          "arn:aws:sqs:us-east-1:123456789012:queue-1",
+      ),
+      (
+          "duplicate_sqs_queue_names_with_whitespace",
+          "\n  arn:aws:sqs:us-east-1:123456789012:queue-1\n",
+      ),
+  )
+  def test_duplicate_sqs_queue_names_fails(self, duplicate_sqs_queue_name):
+    feed_collection_string = f"""
       <FeedCollection>
         <Feed>
           <SqsQueueName>arn:aws:sqs:us-east-1:123456789012:queue-1</SqsQueueName>
@@ -491,30 +491,7 @@ class SqsQueueNamesAreUniqueTest(parameterized.TestCase):
           <SqsQueueName>arn:aws:sqs:us-east-1:123456789012:queue-2</SqsQueueName>
         </Feed>
         <Feed>
-          <SqsQueueName>arn:aws:sqs:us-east-1:123456789012:queue-1</SqsQueueName>
-        </Feed>
-      </FeedCollection>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_collection_string))
-    self.assertLen(context.exception.log_entry, 1)
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "SqsQueueName arn:aws:sqs:us-east-1:123456789012:queue-1 appears"
-        " multiple times in the metadata feed. SqsQueueNames must be unique.",
-    )
-
-  def test_duplicate_sqs_queue_names_with_whitespace_fails(self):
-    feed_collection_string = """
-      <FeedCollection>
-        <Feed>
-          <SqsQueueName>arn:aws:sqs:us-east-1:123456789012:queue-1</SqsQueueName>
-        </Feed>
-        <Feed>
-          <SqsQueueName>
-            arn:aws:sqs:us-east-1:123456789012:queue-1
-          </SqsQueueName>
+          <SqsQueueName>{duplicate_sqs_queue_name}</SqsQueueName>
         </Feed>
       </FeedCollection>
       """
