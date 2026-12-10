@@ -4,12 +4,15 @@
 import datetime
 
 from absl.testing import absltest
+from absl.testing import parameterized
 from civics_cdf_validator import loggers
 from civics_cdf_validator.rulesets import committee_rules
 from lxml import etree
 
 
-class CommitteeClassificationEndDateOccursAfterStartDateTest(absltest.TestCase):
+class CommitteeClassificationEndDateOccursAfterStartDateTest(
+    parameterized.TestCase
+):
 
   def setUp(self):
     super(CommitteeClassificationEndDateOccursAfterStartDateTest, self).setUp()
@@ -56,26 +59,17 @@ class CommitteeClassificationEndDateOccursAfterStartDateTest(absltest.TestCase):
       The end date must be the same or after the start date.""",
     )
 
-  def test_committee_classification_with_same_start_and_end_date_succeeds(self):
-    start_date = self.today_date.strftime("%Y-%m-%d")
-    end_date = self.today_date.strftime("%Y-%m-%d")
-    committee_string = f"""
-      <CommitteeClassification objectId="com1">
-        <ScopeLevel>ru-123</ScopeLevel>
-        <StartDate>{start_date}</StartDate>
-        <EndDate>{end_date}</EndDate>
-      </CommitteeClassification>
-      """
-
-    self.validator.check(etree.fromstring(committee_string))
-    self.assertEmpty(self.validator.error_log)
-
-  def test_committee_classification_with_end_date_after_start_date_succeeds(
-      self,
+  @parameterized.named_parameters(
+      ("same_start_and_end_date", 0),
+      ("end_date_after_start_date", 1),
+  )
+  def test_committee_classification_with_valid_dates_succeeds(
+      self, days_after_start
   ):
-    tomorrow_date = self.today_date + datetime.timedelta(days=1)
     start_date = self.today_date.strftime("%Y-%m-%d")
-    end_date = tomorrow_date.strftime("%Y-%m-%d")
+    end_date = (
+        self.today_date + datetime.timedelta(days=days_after_start)
+    ).strftime("%Y-%m-%d")
     committee_string = f"""
       <CommitteeClassification objectId="com1">
         <ScopeLevel>ru-123</ScopeLevel>
@@ -198,7 +192,7 @@ class AffiliationEndDateOccursAfterStartDateTest(absltest.TestCase):
     )
 
 
-class EinMatchesFormatTest(absltest.TestCase):
+class EinMatchesFormatTest(parameterized.TestCase):
 
   def setUp(self):
     super(EinMatchesFormatTest, self).setUp()
@@ -224,14 +218,18 @@ class EinMatchesFormatTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(test_string))
 
-  def test_invalid_ein_id_fails(self):
-    test_string = """
+  @parameterized.named_parameters(
+      ("invalid_ein_id", "cand-2013-va-obama!"),
+      ("empty_ein_id", "   "),
+  )
+  def test_ein_id_not_in_correct_format_fails(self, ein_id):
+    test_string = f"""
       <Committee>
         <ExternalIdentifiers>
           <ExternalIdentifier>
             <Type>other</Type>
             <OtherType>ein</OtherType>
-            <Value>cand-2013-va-obama!</Value>
+            <Value>{ein_id}</Value>
           </ExternalIdentifier>
         </ExternalIdentifiers>
       </Committee>
@@ -241,30 +239,7 @@ class EinMatchesFormatTest(absltest.TestCase):
       self.validator.check(etree.fromstring(test_string))
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "EIN id 'cand-2013-va-obama!' is not in the correct format.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].tag, "Committee"
-    )
-
-  def test_empty_ein_id_fails(self):
-    test_string = """
-      <Committee>
-        <ExternalIdentifiers>
-          <ExternalIdentifier>
-            <Type>other</Type>
-            <OtherType>ein</OtherType>
-            <Value>   </Value>
-          </ExternalIdentifier>
-        </ExternalIdentifiers>
-      </Committee>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(test_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "EIN id '   ' is not in the correct format.",
+        f"EIN id '{ein_id}' is not in the correct format.",
     )
     self.assertEqual(
         context.exception.log_entry[0].elements[0].tag, "Committee"

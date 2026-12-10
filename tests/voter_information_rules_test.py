@@ -2,6 +2,7 @@
 """Unit test for voter_information_rules.py."""
 
 from absl.testing import absltest
+from absl.testing import parameterized
 from civics_cdf_validator import loggers
 from civics_cdf_validator.rulesets import voter_information_rules
 from lxml import etree
@@ -87,7 +88,7 @@ class VoterInformationCollectionExistsTest(absltest.TestCase):
     )
 
 
-class NoExtraElectionElementsTest(absltest.TestCase):
+class NoExtraElectionElementsTest(parameterized.TestCase):
   """Elections should not have inappropriate elements."""
 
   def setUp(self):
@@ -104,10 +105,16 @@ class NoExtraElectionElementsTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(election_report_string))
 
-  def test_election_with_ballot_style_collection_fails(self):
-    election_report_string = """
+  @parameterized.named_parameters(
+      ("ballot_style_collection", "BallotStyleCollection"),
+      ("candidate_collection", "CandidateCollection"),
+      ("contest_collection", "ContestCollection"),
+      ("count_status", "CountStatus"),
+  )
+  def test_election_with_extra_element_fails(self, element_name):
+    election_report_string = f"""
       <Election>
-        <BallotStyleCollection></BallotStyleCollection>
+        <{element_name}></{element_name}>
       </Election>
       """
 
@@ -115,49 +122,7 @@ class NoExtraElectionElementsTest(absltest.TestCase):
       self.validator.check(etree.fromstring(election_report_string))
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "BallotStyleCollection should not exist.",
-    )
-
-  def test_election_with_candidate_collection_fails(self):
-    election_report_string = """
-      <Election>
-        <CandidateCollection></CandidateCollection>
-      </Election>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "CandidateCollection should not exist.",
-    )
-
-  def test_election_with_contest_collection_fails(self):
-    election_report_string = """
-      <Election>
-        <ContestCollection></ContestCollection>
-      </Election>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "ContestCollection should not exist.",
-    )
-
-  def test_election_with_count_status_fails(self):
-    election_report_string = """
-      <Election>
-        <CountStatus></CountStatus>
-      </Election>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "CountStatus should not exist.",
+        f"{element_name} should not exist.",
     )
 
   def test_voter_information_rules_include_no_extra_election_elements(self):
@@ -208,7 +173,7 @@ class WarnOnElementsNotRecommendedForElectionTest(absltest.TestCase):
     )
 
 
-class NoExtraElectionReportCollectionsTest(absltest.TestCase):
+class NoExtraElectionReportCollectionsTest(parameterized.TestCase):
   """ElectionReports should not have inappropriate elements."""
 
   def setUp(self):
@@ -225,10 +190,18 @@ class NoExtraElectionReportCollectionsTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(election_report_string))
 
-  def test_election_report_with_committee_collection_fails(self):
-    election_report_string = """
+  @parameterized.named_parameters(
+      ("committee_collection", "CommitteeCollection"),
+      ("government_body_collection", "GovernmentBodyCollection"),
+      ("office_collection", "OfficeCollection"),
+      ("office_holder_tenure_collection", "OfficeHolderTenureCollection"),
+      ("party_collection", "PartyCollection"),
+      ("person_collection", "PersonCollection"),
+  )
+  def test_election_report_with_extra_collection_fails(self, collection_name):
+    election_report_string = f"""
       <ElectionReport>
-        <CommitteeCollection></CommitteeCollection>
+        <{collection_name}></{collection_name}>
       </ElectionReport>
       """
 
@@ -236,77 +209,7 @@ class NoExtraElectionReportCollectionsTest(absltest.TestCase):
       self.validator.check(etree.fromstring(election_report_string))
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "CommitteeCollection should not exist.",
-    )
-
-  def test_election_report_with_government_body_collection_fails(self):
-    election_report_string = """
-      <ElectionReport>
-        <GovernmentBodyCollection></GovernmentBodyCollection>
-      </ElectionReport>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "GovernmentBodyCollection should not exist.",
-    )
-
-  def test_election_report_with_office_collection_fails(self):
-    election_report_string = """
-      <ElectionReport>
-        <OfficeCollection></OfficeCollection>
-      </ElectionReport>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "OfficeCollection should not exist.",
-    )
-
-  def test_election_report_with_office_holder_tenure_collection_fails(self):
-    election_report_string = """
-      <ElectionReport>
-        <OfficeHolderTenureCollection></OfficeHolderTenureCollection>
-      </ElectionReport>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "OfficeHolderTenureCollection should not exist.",
-    )
-
-  def test_election_report_with_party_collection_fails(self):
-    election_report_string = """
-      <ElectionReport>
-        <PartyCollection></PartyCollection>
-      </ElectionReport>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "PartyCollection should not exist.",
-    )
-
-  def test_election_report_with_person_collection_fails(self):
-    election_report_string = """
-      <ElectionReport>
-        <PersonCollection></PersonCollection>
-      </ElectionReport>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(election_report_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "PersonCollection should not exist.",
+        f"{collection_name} should not exist.",
     )
 
   def test_voter_information_rules_include_no_extra_report_collections(self):
