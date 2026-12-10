@@ -85,42 +85,37 @@ def build_zip_bytes(entries: dict[str, str]) -> bytes:
   return buffer.getvalue()
 
 
-class GpUnitOcdIdValidatorTest(absltest.TestCase):
+class GpUnitOcdIdValidatorTest(parameterized.TestCase):
 
-  def test_is_valid_country_code_invalid_country_returns_false(self):
-    ocd_value = "ocd-division/country:usa"
+  @parameterized.named_parameters(
+      ("invalid_country", "ocd-division/country:usa"),
+      ("wrong_pattern", "ocd-division/wrong_id_pattern"),
+      ("unassigned_country", "ocd-division/country:zz"),
+  )
+  def test_is_valid_country_code_returns_false(self, ocd_value):
     self.assertFalse(
         gpunit_rules.GpUnitOcdIdValidator.is_valid_country_code(ocd_value)
     )
 
-  def test_is_valid_country_code_valid_country_returns_true(self):
-    ocd_value = "ocd-division/country:us"
+  @parameterized.named_parameters(
+      ("valid_country", "ocd-division/country:us"),
+      ("region", "ocd-division/region:la"),
+      ("region_not_a_country", "ocd-division/region:eu"),
+  )
+  def test_is_valid_country_code_returns_true(self, ocd_value):
     self.assertTrue(
         gpunit_rules.GpUnitOcdIdValidator.is_valid_country_code(ocd_value)
     )
 
-  def test_is_valid_country_code_wrong_pattern_returns_false(self):
-    ocd_value = "ocd-division/wrong_id_pattern"
-    self.assertFalse(
-        gpunit_rules.GpUnitOcdIdValidator.is_valid_country_code(ocd_value)
-    )
-
-  def test_is_valid_country_code_region_returns_true(self):
-    ocd_value = "ocd-division/region:la"
-    self.assertTrue(
-        gpunit_rules.GpUnitOcdIdValidator.is_valid_country_code(ocd_value)
-    )
-
-  def test_is_valid_ocd_id_wrong_pattern_returns_false(self):
-    ocd_value = "regionalwahlkreis:burgenland_sued"
-    ocd_id_validator = gpunit_rules.GpUnitOcdIdValidator(
-        "us", None, {ocd_value}
-    )
-
-    self.assertFalse(ocd_id_validator.is_valid_ocd_id(ocd_value))
-
-  def test_is_valid_ocd_id_invalid_character_returns_false(self):
-    ocd_value = "ocd-division/country:la/regionalwahlkreis:burgenland*d"
+  @parameterized.named_parameters(
+      ("wrong_pattern", "regionalwahlkreis:burgenland_sued"),
+      (
+          "invalid_character",
+          "ocd-division/country:la/regionalwahlkreis:burgenland*d",
+      ),
+      ("invalid_country", "ocd-division/country:lan"),
+  )
+  def test_is_valid_ocd_id_returns_false(self, ocd_value):
     ocd_id_validator = gpunit_rules.GpUnitOcdIdValidator(
         "us", None, {ocd_value}
     )
@@ -138,52 +133,28 @@ class GpUnitOcdIdValidatorTest(absltest.TestCase):
 
     self.assertFalse(ocd_id_validator.is_valid_ocd_id(non_existant_ocd_id))
 
-  def test_is_valid_ocd_id_valid_id_returns_true(self):
-    ocd_value = "ocd-division/country:la/regionalwahlkreis:burgenland_süd"
+  @parameterized.named_parameters(
+      ("valid_id", "ocd-division/country:la/regionalwahlkreis:burgenland_süd"),
+      ("valid_country", "ocd-division/country:la"),
+      ("region", "ocd-division/region:la"),
+      ("state", "ocd-division/country:us/state:la"),
+  )
+  def test_is_valid_ocd_id_returns_true(self, ocd_value):
     ocd_id_validator = gpunit_rules.GpUnitOcdIdValidator(
         "us", None, {ocd_value}
     )
 
     self.assertTrue(ocd_id_validator.is_valid_ocd_id(ocd_value))
 
-  def test_is_valid_ocd_id_valid_country_returns_true(self):
-    ocd_value = "ocd-division/country:la"
-    ocd_id_validator = gpunit_rules.GpUnitOcdIdValidator(
-        "us", None, {ocd_value}
-    )
-
-    self.assertTrue(ocd_id_validator.is_valid_ocd_id(ocd_value))
-
-  def test_is_valid_ocd_id_invalid_country_returns_false(self):
-    ocd_value = "ocd-division/country:lan"
-    ocd_id_validator = gpunit_rules.GpUnitOcdIdValidator(
-        "us", None, {ocd_value}
-    )
-
-    self.assertFalse(ocd_id_validator.is_valid_ocd_id(ocd_value))
-
-  def test_is_valid_ocd_id_region_returns_true(self):
-    ocd_value = "ocd-division/region:la"
-    ocd_id_validator = gpunit_rules.GpUnitOcdIdValidator(
-        "us", None, {ocd_value}
-    )
-    self.assertTrue(ocd_id_validator.is_valid_ocd_id(ocd_value))
-
-  def test_is_valid_ocd_id_state_returns_true(self):
-    ocd_value = "ocd-division/country:us/state:la"
-    ocd_id_validator = gpunit_rules.GpUnitOcdIdValidator(
-        "us", None, {ocd_value}
-    )
-    self.assertTrue(ocd_id_validator.is_valid_ocd_id(ocd_value))
-
-  def test_is_country_or_region_ocd_id_non_string_returns_false(self):
-    ocd_value = 1
-    self.assertFalse(
-        gpunit_rules.GpUnitOcdIdValidator.is_country_or_region_ocd_id(ocd_value)
-    )
-
-  def test_is_country_or_region_ocd_id_wrong_pattern_returns_false(self):
-    ocd_value = "ocd-division/country:la/regionalwahlkreis:burgenland_süd"
+  @parameterized.named_parameters(
+      ("non_string", 1),
+      (
+          "wrong_pattern",
+          "ocd-division/country:la/regionalwahlkreis:burgenland_süd",
+      ),
+      ("us_region", "ocd-division/region:us"),
+  )
+  def test_is_country_or_region_ocd_id_returns_false(self, ocd_value):
     self.assertFalse(
         gpunit_rules.GpUnitOcdIdValidator.is_country_or_region_ocd_id(ocd_value)
     )
@@ -197,12 +168,6 @@ class GpUnitOcdIdValidatorTest(absltest.TestCase):
   def test_is_country_or_region_ocd_id_region_returns_true(self):
     ocd_value = "ocd-division/region:eu"
     self.assertTrue(
-        gpunit_rules.GpUnitOcdIdValidator.is_country_or_region_ocd_id(ocd_value)
-    )
-
-  def test_is_country_or_region_ocd_id_us_region_returns_false(self):
-    ocd_value = "ocd-division/region:us"
-    self.assertFalse(
         gpunit_rules.GpUnitOcdIdValidator.is_country_or_region_ocd_id(ocd_value)
     )
 
@@ -241,24 +206,6 @@ class GpUnitOcdIdValidatorTest(absltest.TestCase):
     )
 
     self.assertTrue(is_valid)
-
-  def test_is_valid_country_code_region_not_a_country_returns_true(self):
-    ocd_value = "ocd-division/region:eu"
-
-    is_valid = gpunit_rules.GpUnitOcdIdValidator.is_valid_country_code(
-        ocd_value
-    )
-
-    self.assertTrue(is_valid)
-
-  def test_is_valid_country_code_unassigned_country_returns_false(self):
-    ocd_value = "ocd-division/country:zz"
-
-    is_valid = gpunit_rules.GpUnitOcdIdValidator.is_valid_country_code(
-        ocd_value
-    )
-
-    self.assertFalse(is_valid)
 
   def test_initialize_from_empty_list_sets_empty_ocd_ids_without_extracting(
       self,

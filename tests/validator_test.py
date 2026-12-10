@@ -152,7 +152,7 @@ class ValidateCountryCodesTest(absltest.TestCase):
     self.assertIn("Invalid country code.", stderr.getvalue())
 
 
-class ArgParserTest(absltest.TestCase):
+class ArgParserTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -283,7 +283,22 @@ class ArgParserTest(absltest.TestCase):
         "The file path for /fake/spec.xsd doesn't exist", stderr.getvalue()
     )
 
-  def test_validate_with_missing_ocdid_file_exits(self):
+  @parameterized.named_parameters(
+      (
+          "missing_ocdid_file",
+          ["--ocdid_file", "/fake/ocd-ids.csv"],
+          "The file path for /fake/ocd-ids.csv doesn't exist",
+      ),
+      ("invalid_severity", ["-s", "fake-severity"], "Invalid severity."),
+      ("invalid_country_code", ["-c", "zz"], "Invalid country code."),
+      ("unknown_rule", ["-i", "FakeRule"], "The rule(s) FakeRule do not exist"),
+      (
+          "include_and_rule_set",
+          ["-i", "AllLanguages", "-r", "officeholder"],
+          "not allowed with argument",
+      ),
+  )
+  def test_validate_with_invalid_args_exits(self, args, expected_error):
     parser = validator.arg_parser()
     stderr = io.StringIO()
 
@@ -293,84 +308,11 @@ class ArgParserTest(absltest.TestCase):
             "validate",
             "-x",
             self.xsd_file.full_path,
-            "--ocdid_file",
-            "/fake/ocd-ids.csv",
+            *args,
             self.election_file.full_path,
         ])
 
-    self.assertIn(
-        "The file path for /fake/ocd-ids.csv doesn't exist", stderr.getvalue()
-    )
-
-  def test_validate_with_invalid_severity_exits(self):
-    parser = validator.arg_parser()
-    stderr = io.StringIO()
-
-    with contextlib.redirect_stderr(stderr):
-      with self.assertRaises(SystemExit):
-        parser.parse_args([
-            "validate",
-            "-x",
-            self.xsd_file.full_path,
-            "-s",
-            "fake-severity",
-            self.election_file.full_path,
-        ])
-
-    self.assertIn("Invalid severity.", stderr.getvalue())
-
-  def test_validate_with_invalid_country_code_exits(self):
-    parser = validator.arg_parser()
-    stderr = io.StringIO()
-
-    with contextlib.redirect_stderr(stderr):
-      with self.assertRaises(SystemExit):
-        parser.parse_args([
-            "validate",
-            "-x",
-            self.xsd_file.full_path,
-            "-c",
-            "zz",
-            self.election_file.full_path,
-        ])
-
-    self.assertIn("Invalid country code.", stderr.getvalue())
-
-  def test_validate_with_unknown_rule_exits(self):
-    parser = validator.arg_parser()
-    stderr = io.StringIO()
-
-    with contextlib.redirect_stderr(stderr):
-      with self.assertRaises(SystemExit):
-        parser.parse_args([
-            "validate",
-            "-x",
-            self.xsd_file.full_path,
-            "-i",
-            "FakeRule",
-            self.election_file.full_path,
-        ])
-
-    self.assertIn("The rule(s) FakeRule do not exist", stderr.getvalue())
-
-  def test_validate_with_include_and_rule_set_exits(self):
-    parser = validator.arg_parser()
-    stderr = io.StringIO()
-
-    with contextlib.redirect_stderr(stderr):
-      with self.assertRaises(SystemExit):
-        parser.parse_args([
-            "validate",
-            "-x",
-            self.xsd_file.full_path,
-            "-i",
-            "AllLanguages",
-            "-r",
-            "officeholder",
-            self.election_file.full_path,
-        ])
-
-    self.assertIn("not allowed with argument", stderr.getvalue())
+    self.assertIn(expected_error, stderr.getvalue())
 
   def test_list_without_args_uses_defaults(self):
     parser = validator.arg_parser()
@@ -568,21 +510,14 @@ class ComputeMaxFoundSeverityTest(parameterized.TestCase):
     self.assertEqual(result, expected_severity)
 
 
-class ExecProfilingTest(absltest.TestCase):
+class ExecProfilingTest(parameterized.TestCase):
 
-  def test_none_options_runs_without_profiling(self):
+  @parameterized.named_parameters(
+      ("none_options", None),
+      ("no_profile_report", argparse.Namespace(profile_report=None)),
+  )
+  def test_runs_without_profiling(self, options):
     profiled_function = validator.exec_profiling(_fake_rules_work)
-    stdout = io.StringIO()
-
-    with contextlib.redirect_stdout(stdout):
-      result = profiled_function(None)
-
-    self.assertEqual(result, "fake-result")
-    self.assertEqual(stdout.getvalue(), "")
-
-  def test_no_profile_report_runs_without_profiling(self):
-    profiled_function = validator.exec_profiling(_fake_rules_work)
-    options = argparse.Namespace(profile_report=None)
     stdout = io.StringIO()
 
     with contextlib.redirect_stdout(stdout):
