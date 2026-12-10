@@ -228,7 +228,7 @@ class HelpersTest(absltest.TestCase):
     self.assertFalse(elem_has_text)
 
 
-class GetAdditionalTypeValuesTest(absltest.TestCase):
+class GetAdditionalTypeValuesTest(parameterized.TestCase):
 
   def test_get_additional_type_values_with_no_elements_returns_empty_list(self):
     root = etree.fromstring("<Office></Office>")
@@ -237,34 +237,18 @@ class GetAdditionalTypeValuesTest(absltest.TestCase):
     )
     self.assertEmpty(elements, 0)
 
-  def test_get_additional_type_values_with_no_values_returns_empty_list(self):
-    root = etree.fromstring("""
+  @parameterized.named_parameters(
+      ("no_values", '<AdditionalData type="jurisdiction-id"></AdditionalData>'),
+      (
+          "whitespace_value",
+          '<AdditionalData type="jurisdiction-id">      </AdditionalData>',
+      ),
+      ("no_type_attribute", "<AdditionalData>ru-gpu2</AdditionalData>"),
+  )
+  def test_get_additional_type_values_returns_empty_list(self, additional_data):
+    root = etree.fromstring(f"""
       <Office>
-        <AdditionalData type="jurisdiction-id"></AdditionalData>
-      </Office>
-    """)
-    elements = rule_util.get_additional_type_values(root, "jurisdiction-id")
-
-    self.assertEmpty(elements, 0)
-
-  def test_get_additional_type_values_with_whitespace_value_returns_empty_list(
-      self,
-  ):
-    root = etree.fromstring("""
-      <Office>
-        <AdditionalData type="jurisdiction-id">      </AdditionalData>
-      </Office>
-    """)
-    elements = rule_util.get_additional_type_values(root, "jurisdiction-id")
-
-    self.assertEmpty(elements, 0)
-
-  def test_get_additional_type_values_with_no_type_attribute_returns_empty_list(
-      self,
-  ):
-    root = etree.fromstring("""
-      <Office>
-        <AdditionalData>ru-gpu2</AdditionalData>
+        {additional_data}
       </Office>
     """)
     elements = rule_util.get_additional_type_values(root, "jurisdiction-id")
@@ -324,45 +308,39 @@ class GetExternalIDValuesTest(parameterized.TestCase):
 
     self.assertEmpty(elements, 0)
 
-  def test_get_external_id_values_when_no_type_element_returns_empty_list(self):
-    root = etree.fromstring("""
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Value>ocd-division/country:us/state:va</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """)
-    elements = rule_util.get_external_id_values(root, "ocd-id")
-
-    self.assertEmpty(elements, 0)
-
-  def test_get_external_id_values_when_type_element_missing_text_returns_empty_list(
-      self,
+  @parameterized.named_parameters(
+      ("no_type_element", "", "ocd-id"),
+      ("type_element_missing_text", "<Type></Type>", "ocd-id"),
+      ("type_element_is_whitespace", "<Type>   </Type>", "ocd-id"),
+      ("other_type_element_missing", "<Type>other</Type>", "something-else"),
+      (
+          "other_type_element_missing_text",
+          "<Type>other</Type><OtherType></OtherType>",
+          "something-else",
+      ),
+      (
+          "other_type_element_is_whitespace",
+          "<Type>other</Type><OtherType>   </OtherType>",
+          "something-else",
+      ),
+      (
+          "mismatched_other_type",
+          "<Type>other</Type><OtherType>ocd-id</OtherType>",
+          "ocd-id",
+      ),
+  )
+  def test_get_external_id_values_returns_empty_list(
+      self, type_fields, external_id_type
   ):
-    root = etree.fromstring("""
+    root = etree.fromstring(f"""
       <ExternalIdentifiers>
         <ExternalIdentifier>
-          <Type></Type>
+          {type_fields}
           <Value>ocd-division/country:us/state:va</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
     """)
-    elements = rule_util.get_external_id_values(root, "ocd-id")
-
-    self.assertEmpty(elements, 0)
-
-  def test_get_external_id_values_when_type_element_is_whitespace_returns_empty_list(
-      self,
-  ):
-    root = etree.fromstring("""
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>                   </Type>
-          <Value>ocd-division/country:us/state:va</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """)
-    elements = rule_util.get_external_id_values(root, "ocd-id")
+    elements = rule_util.get_external_id_values(root, external_id_type)
 
     self.assertEmpty(elements, 0)
 
@@ -396,44 +374,18 @@ class GetExternalIDValuesTest(parameterized.TestCase):
     )
     self.assertEmpty(elements, 0)
 
-  def test_get_external_id_values_when_no_type_element_returns_empty_elements(
-      self,
+  @parameterized.named_parameters(
+      ("no_type_element", ""),
+      ("type_element_missing_text", "<Type></Type>"),
+      ("type_element_is_whitespace", "<Type>   </Type>"),
+  )
+  def test_get_external_id_values_with_return_elements_returns_empty_elements(
+      self, type_fields
   ):
-    root = etree.fromstring("""
+    root = etree.fromstring(f"""
       <ExternalIdentifiers>
         <ExternalIdentifier>
-          <Value>ocd-division/country:us/state:va</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """)
-    elements = rule_util.get_external_id_values(
-        root, "ocd-id", return_elements=True
-    )
-    self.assertEmpty(elements, 0)
-
-  def test_get_external_id_values_when_type_element_missing_text_returns_empty_elements(
-      self,
-  ):
-    root = etree.fromstring("""
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type></Type>
-          <Value>ocd-division/country:us/state:va</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """)
-    elements = rule_util.get_external_id_values(
-        root, "ocd-id", return_elements=True
-    )
-    self.assertEmpty(elements, 0)
-
-  def test_get_external_id_values_when_type_element_is_whitespace_returns_empty_elements(
-      self,
-  ):
-    root = etree.fromstring("""
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>                   </Type>
+          {type_fields}
           <Value>ocd-division/country:us/state:va</Value>
         </ExternalIdentifier>
       </ExternalIdentifiers>
@@ -457,69 +409,6 @@ class GetExternalIDValuesTest(parameterized.TestCase):
     elements = rule_util.get_external_id_values(
         root, "ocd-id", return_elements=True
     )
-    self.assertEmpty(elements, 0)
-
-  def test_get_external_id_values_when_other_type_element_missing_returns_empty_list(
-      self,
-  ):
-    root = etree.fromstring("""
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <Value>ocd-division/country:us/state:va</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """)
-    elements = rule_util.get_external_id_values(root, "something-else")
-
-    self.assertEmpty(elements, 0)
-
-  def test_get_external_id_values_when_other_type_element_missing_text_returns_empty_list(
-      self,
-  ):
-    root = etree.fromstring("""
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType></OtherType>
-          <Value>ocd-division/country:us/state:va</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """)
-    elements = rule_util.get_external_id_values(root, "something-else")
-
-    self.assertEmpty(elements, 0)
-
-  def test_get_external_id_values_when_other_type_element_is_whitespace_returns_empty_list(
-      self,
-  ):
-    root = etree.fromstring("""
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>          </OtherType>
-          <Value>ocd-division/country:us/state:va</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """)
-    elements = rule_util.get_external_id_values(root, "something-else")
-
-    self.assertEmpty(elements, 0)
-
-  def test_get_external_id_values_with_mismatched_other_type_returns_empty_list(
-      self,
-  ):
-    root = etree.fromstring("""
-      <ExternalIdentifiers>
-        <ExternalIdentifier>
-          <Type>other</Type>
-          <OtherType>ocd-id</OtherType>
-          <Value>ocd-division/country:us/state:va</Value>
-        </ExternalIdentifier>
-      </ExternalIdentifiers>
-    """)
-    elements = rule_util.get_external_id_values(root, "ocd-id")
-
     self.assertEmpty(elements, 0)
 
   def test_get_external_id_values_ignores_other_type_of_non_other_identifier(
