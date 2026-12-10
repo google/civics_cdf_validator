@@ -1025,7 +1025,7 @@ class FeedInactiveDateIsLatestDateTest(absltest.TestCase):
     )
 
 
-class FeedHasValidCountryCodeTest(absltest.TestCase):
+class FeedHasValidCountryCodeTest(parameterized.TestCase):
 
   def setUp(self):
     super(FeedHasValidCountryCodeTest, self).setUp()
@@ -1036,28 +1036,15 @@ class FeedHasValidCountryCodeTest(absltest.TestCase):
 
     self.assertEqual(elements, ["Feed"])
 
-  def test_valid_country_code_succeeds(self):
-    feed_string = """
+  @parameterized.named_parameters(
+      ("valid_country_code", "<CountryCode>US</CountryCode>"),
+      ("valid_election_dates", "<FeedType>election-dates</FeedType>"),
+      ("valid_voter_information", "<FeedType>voter-information</FeedType>"),
+  )
+  def test_valid_feed_succeeds(self, feed_field):
+    feed_string = f"""
       <Feed>
-        <CountryCode>US</CountryCode>
-      </Feed>
-      """
-
-    self.validator.check(etree.fromstring(feed_string))
-
-  def test_valid_election_dates_succeeds(self):
-    feed_string = """
-      <Feed>
-        <FeedType>election-dates</FeedType>
-      </Feed>
-      """
-
-    self.validator.check(etree.fromstring(feed_string))
-
-  def test_valid_voter_information_succeeds(self):
-    feed_string = """
-      <Feed>
-        <FeedType>voter-information</FeedType>
+        {feed_field}
       </Feed>
       """
 
@@ -1145,7 +1132,7 @@ class FeedInactiveDateSetForNonEvergreenFeedTest(absltest.TestCase):
     )
 
 
-class FeedInactiveDateNotOlderThanOneYearTest(absltest.TestCase):
+class FeedInactiveDateNotOlderThanOneYearTest(parameterized.TestCase):
 
   def setUp(self):
     super(FeedInactiveDateNotOlderThanOneYearTest, self).setUp()
@@ -1156,22 +1143,25 @@ class FeedInactiveDateNotOlderThanOneYearTest(absltest.TestCase):
 
     self.assertEqual(elements, ["Feed"])
 
+  @parameterized.named_parameters(
+      ("feed_without_inactive_date", ""),
+      (
+          "feed_inactive_date_less_than_one_year_old",
+          "<FeedInactiveDate>2025-06-01</FeedInactiveDate>",
+      ),
+      (
+          "feed_inactive_date_exactly_one_year_old",
+          "<FeedInactiveDate>2025-01-01</FeedInactiveDate>",
+      ),
+  )
   @freezegun.freeze_time("2026-01-01")
-  def test_feed_without_inactive_date_succeeds(self):
-    feed_string = """
+  def test_feed_inactive_date_not_older_than_one_year_succeeds(
+      self, feed_inactive_date
+  ):
+    feed_string = f"""
       <Feed>
         <FeedId>test-feed</FeedId>
-      </Feed>
-      """
-
-    self.validator.check(etree.fromstring(feed_string))
-
-  @freezegun.freeze_time("2026-01-01")
-  def test_feed_inactive_date_less_than_one_year_old_succeeds(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <FeedInactiveDate>2025-06-01</FeedInactiveDate>
+        {feed_inactive_date}
       </Feed>
       """
 
@@ -1193,17 +1183,6 @@ class FeedInactiveDateNotOlderThanOneYearTest(absltest.TestCase):
         "FeedInactiveDate '2024-12-31' is older than 1 year for feed"
         " 'test-feed'.",
     )
-
-  @freezegun.freeze_time("2026-01-01")
-  def test_feed_inactive_date_exactly_one_year_old_succeeds(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <FeedInactiveDate>2025-01-01</FeedInactiveDate>
-      </Feed>
-      """
-
-    self.validator.check(etree.fromstring(feed_string))
 
   def test_metadata_rules_include_inactive_date_not_older_than_one_year(self):
     self.assertIn(
@@ -1237,37 +1216,58 @@ class FeedElementsShouldHaveSubElementsBasedOnTypeTest(parameterized.TestCase):
 
     self.validator.check(etree.fromstring(feed_string))
 
-  def test_officeholder_feed_without_officeholder_sub_feed_fails(self):
-    feed_string = """
+  @parameterized.named_parameters(
+      (
+          "officeholder_feed_without_officeholder_sub_feed",
+          "officeholder",
+          "",
+          "OfficeholderSubFeed should exist for officeholder feed 123.",
+      ),
+      (
+          "pre_election_feed_with_empty_election_event_collection",
+          "pre-election",
+          "<ElectionEventCollection></ElectionEventCollection>",
+          (
+              "ElectionEventCollection should have at least one ElectionEvent"
+              " for pre-election feed 123."
+          ),
+      ),
+      (
+          "pre_election_feed_without_election_event_collection",
+          "pre-election",
+          "",
+          "ElectionEventCollection should exist for pre-election feed 123.",
+      ),
+      (
+          "election_results_feed_with_empty_election_event_collection",
+          "election-results",
+          "<ElectionEventCollection></ElectionEventCollection>",
+          (
+              "ElectionEventCollection should have at least one ElectionEvent"
+              " for election-results feed 123."
+          ),
+      ),
+      (
+          "election_results_feed_without_election_event_collection",
+          "election-results",
+          "",
+          "ElectionEventCollection should exist for election-results feed 123.",
+      ),
+  )
+  def test_feed_missing_sub_elements_fails(
+      self, feed_type, sub_elements, expected_message
+  ):
+    feed_string = f"""
       <Feed>
         <FeedId>123</FeedId>
-        <FeedType>officeholder</FeedType>
+        <FeedType>{feed_type}</FeedType>
+        {sub_elements}
       </Feed>
       """
 
     with self.assertRaises(loggers.ElectionError) as context:
       self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "OfficeholderSubFeed should exist for officeholder feed 123.",
-    )
-
-  def test_pre_election_feed_with_empty_election_event_collection_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>123</FeedId>
-        <FeedType>pre-election</FeedType>
-        <ElectionEventCollection></ElectionEventCollection>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "ElectionEventCollection should have at least one ElectionEvent for"
-        " pre-election feed 123.",
-    )
+    self.assertEqual(context.exception.log_entry[0].message, expected_message)
 
   def test_pre_election_feed_with_election_event_collection_succeeds(self):
     feed_string = """
@@ -1282,40 +1282,6 @@ class FeedElementsShouldHaveSubElementsBasedOnTypeTest(parameterized.TestCase):
 
     self.validator.check(etree.fromstring(feed_string))
 
-  def test_pre_election_feed_without_election_event_collection_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>123</FeedId>
-        <FeedType>pre-election</FeedType>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "ElectionEventCollection should exist for pre-election feed 123.",
-    )
-
-  def test_election_results_feed_with_empty_election_event_collection_fails(
-      self,
-  ):
-    feed_string = """
-      <Feed>
-        <FeedId>123</FeedId>
-        <FeedType>election-results</FeedType>
-        <ElectionEventCollection></ElectionEventCollection>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "ElectionEventCollection should have at least one ElectionEvent for"
-        " election-results feed 123.",
-    )
-
   def test_election_results_feed_with_election_event_collection_succeeds(self):
     feed_string = """
       <Feed>
@@ -1328,21 +1294,6 @@ class FeedElementsShouldHaveSubElementsBasedOnTypeTest(parameterized.TestCase):
       """
 
     self.validator.check(etree.fromstring(feed_string))
-
-  def test_election_results_feed_without_election_event_collection_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>123</FeedId>
-        <FeedType>election-results</FeedType>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "ElectionEventCollection should exist for election-results feed 123.",
-    )
 
   @parameterized.parameters("committee", "election-dates", "voter-information")
   def test_other_feed_type_without_specific_sub_elements_succeeds(
