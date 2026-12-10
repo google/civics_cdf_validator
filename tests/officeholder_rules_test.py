@@ -483,7 +483,7 @@ class OfficeSelectionMethodMatchTest(absltest.TestCase):
     )
 
 
-class OfficeHolderTenureTermDatesTest(absltest.TestCase):
+class OfficeHolderTenureTermDatesTest(parameterized.TestCase):
 
   def setUp(self):
     super(OfficeHolderTenureTermDatesTest, self).setUp()
@@ -492,37 +492,23 @@ class OfficeHolderTenureTermDatesTest(absltest.TestCase):
   def test_correct_elements_succeeds(self):
     self.assertEqual(self.validator.elements(), ["OfficeHolderTenure"])
 
-  def test_no_term_dates_succeeds(self):
-    office_holder_tenure = """
+  @parameterized.named_parameters(
+      ("no_term_dates", ""),
+      ("start_date_only", "<StartDate>2025-03-23</StartDate>"),
+      ("start_date_is_empty", "<StartDate></StartDate>"),
+      (
+          "valid_term_dates",
+          "<StartDate>2025-03-23</StartDate><EndDate>2026-06-21</EndDate>",
+      ),
+      (
+          "same_start_and_end_dates",
+          "<StartDate>2026-06-21</StartDate><EndDate>2026-06-21</EndDate>",
+      ),
+  )
+  def test_term_dates_succeeds(self, term_dates):
+    office_holder_tenure = f"""
       <OfficeHolderTenure objectId="offten0">
-      </OfficeHolderTenure>
-    """
-
-    self.validator.check(etree.fromstring(office_holder_tenure))
-
-  def test_start_date_only_succeeds(self):
-    office_holder_tenure = """
-      <OfficeHolderTenure objectId="offten0">
-        <StartDate>2025-03-23</StartDate>
-      </OfficeHolderTenure>
-    """
-
-    self.validator.check(etree.fromstring(office_holder_tenure))
-
-  def test_start_date_is_empty_succeeds(self):
-    office_holder_tenure = """
-      <OfficeHolderTenure objectId="offten0">
-        <StartDate></StartDate>
-      </OfficeHolderTenure>
-    """
-
-    self.validator.check(etree.fromstring(office_holder_tenure))
-
-  def test_valid_term_dates_succeeds(self):
-    office_holder_tenure = """
-      <OfficeHolderTenure objectId="offten0">
-        <StartDate>2025-03-23</StartDate>
-        <EndDate>2026-06-21</EndDate>
+        {term_dates}
       </OfficeHolderTenure>
     """
 
@@ -543,16 +529,6 @@ class OfficeHolderTenureTermDatesTest(absltest.TestCase):
         "OfficeHolderTenure element has an EndDate that is before the"
         " StartDate.",
     )
-
-  def test_same_start_and_end_dates_succeeds(self):
-    office_holder_tenure = """
-      <OfficeHolderTenure objectId="offten0">
-        <StartDate>2026-06-21</StartDate>
-        <EndDate>2026-06-21</EndDate>
-      </OfficeHolderTenure>
-    """
-
-    self.validator.check(etree.fromstring(office_holder_tenure))
 
   def test_officeholder_rules_include_office_holder_tenure_term_dates(self):
     self.assertIn(
@@ -697,7 +673,9 @@ class OfficeTermDatesTest(parameterized.TestCase):
     )
 
 
-class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
+class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(
+    parameterized.TestCase
+):
 
   def setUp(self):
     super().setUp()
@@ -864,16 +842,22 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
         context.exception.log_entry[1].elements[0].get("objectId"), "offten1"
     )
 
+  @parameterized.named_parameters(
+      ("end_date_office_holder", "<Term><EndDate>2023-04-16</EndDate></Term>"),
+      (
+          "office_term_ended_exactly_sixty_days_ago",
+          "<Term><EndDate>2021-11-02</EndDate></Term>",
+      ),
+      ("office_without_term", ""),
+  )
   @freezegun.freeze_time("2022-01-01")
-  def test_end_date_office_holder_succeeds(self):
-    office_string = """
+  def test_office_not_ended_more_than_sixty_days_ago_succeeds(self, term):
+    office_string = f"""
     <ElectionReport>
       <OfficeCollection>
         <Office objectId="off0">
           <OfficeHolderPersonIds>per0</OfficeHolderPersonIds>
-          <Term>
-            <EndDate>2023-04-16</EndDate>
-          </Term>
+          {term}
         </Office>
       </OfficeCollection>
       <PersonCollection>
@@ -1058,27 +1042,6 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
     self.validator.check()
 
   @freezegun.freeze_time("2022-01-01")
-  def test_office_term_ended_exactly_sixty_days_ago_succeeds(self):
-    office_string = """
-    <ElectionReport>
-      <OfficeCollection>
-        <Office objectId="off0">
-          <OfficeHolderPersonIds>per0</OfficeHolderPersonIds>
-          <Term>
-            <EndDate>2021-11-02</EndDate>
-          </Term>
-        </Office>
-      </OfficeCollection>
-      <PersonCollection>
-        <Person objectId="per0"></Person>
-      </PersonCollection>
-    </ElectionReport>
-    """
-    self.validator.election_tree = etree.fromstring(office_string)
-
-    self.validator.check()
-
-  @freezegun.freeze_time("2022-01-01")
   def test_office_term_ended_sixty_one_days_ago_raises_info(self):
     office_string = """
     <ElectionReport>
@@ -1104,24 +1067,6 @@ class RemovePersonAndOfficeHolderId60DaysAfterEndDateTest(absltest.TestCase):
     self.assertEqual(
         context.exception.log_entry[0].elements[0].get("objectId"), "per0"
     )
-
-  @freezegun.freeze_time("2022-01-01")
-  def test_office_without_term_succeeds(self):
-    test_string = """
-    <ElectionReport>
-      <OfficeCollection>
-        <Office objectId="off-fake">
-          <OfficeHolderPersonIds>per-fake</OfficeHolderPersonIds>
-        </Office>
-      </OfficeCollection>
-      <PersonCollection>
-        <Person objectId="per-fake"></Person>
-      </PersonCollection>
-    </ElectionReport>
-    """
-    self.validator.election_tree = etree.fromstring(test_string)
-
-    self.validator.check()
 
   def test_officeholder_rules_include_remove_person_after_end_date(self):
     self.assertIn(
@@ -1696,7 +1641,7 @@ class UniqueStartDatesForOfficeRoleAndJurisdictionTest(absltest.TestCase):
     )
 
 
-class UnreferencedEntitiesOfficeholdersTest(absltest.TestCase):
+class UnreferencedEntitiesOfficeholdersTest(parameterized.TestCase):
   _base_schema = etree.fromstring(b"""<?xml version="1.0" encoding="UTF-8"?>
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
     </xs:schema>
@@ -1735,10 +1680,14 @@ class UnreferencedEntitiesOfficeholdersTest(absltest.TestCase):
         " the feed.",
     )
 
-  def test_unreferenced_child_gp_unit_fails(self):
-    test_string = """
-    <GpUnit objectId="gpunit-id">
-    </GpUnit>
+  @parameterized.named_parameters(
+      ("unreferenced_child_gp_unit", "GpUnit", "gpunit-id"),
+      ("unreferenced_person", "Person", "person-id"),
+  )
+  def test_unreferenced_entity_fails(self, entity_type, object_id):
+    test_string = f"""
+    <{entity_type} objectId="{object_id}">
+    </{entity_type}>
     """
 
     with self.assertRaises(loggers.ElectionError) as context:
@@ -1747,24 +1696,8 @@ class UnreferencedEntitiesOfficeholdersTest(absltest.TestCase):
       ).check()
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "Element of type GpUnit with object id gpunit-id is not referenced by"
-        " anything else in the feed.",
-    )
-
-  def test_unreferenced_person_fails(self):
-    test_string = """
-    <Person objectId="person-id">
-    </Person>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      officeholder_rules.UnreferencedEntitiesOfficeholders(
-          etree.fromstring(test_string), self._base_schema
-      ).check()
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Element of type Person with object id person-id is not referenced by"
-        " anything else in the feed.",
+        f"Element of type {entity_type} with object id {object_id} is not"
+        " referenced by anything else in the feed.",
     )
 
   def test_unreferenced_party_warns(self):
@@ -1784,34 +1717,22 @@ class UnreferencedEntitiesOfficeholdersTest(absltest.TestCase):
         " there are explicit instructions to include this entity anyways.",
     )
 
-  def test_unreferenced_top_level_office_succeeds(self):
-    test_string = """
-    <Office objectId="office-id">
-    </Office>
-    """
-
-    officeholder_rules.UnreferencedEntitiesOfficeholders(
-        etree.fromstring(test_string), self._base_schema
-    ).check()
-
-  def test_unreferenced_party_leadership_succeeds(self):
-    test_string = """
-    <Leadership objectId="leadership-id">
-    </Leadership>
-    """
-
-    officeholder_rules.UnreferencedEntitiesOfficeholders(
-        etree.fromstring(test_string), self._base_schema
-    ).check()
-
-  def test_unreferenced_top_level_office_holder_tenure_succeeds(self):
-    test_string = """
-    <OfficeHolderCollection>
-      <OfficeHolderTenure objectId="office-ten-id">
-      </OfficeHolderTenure>
-    </OfficeHolderCollection>
-    """
-
+  @parameterized.named_parameters(
+      ("unreferenced_top_level_office", '<Office objectId="office-id"/>'),
+      (
+          "unreferenced_party_leadership",
+          '<Leadership objectId="leadership-id"/>',
+      ),
+      (
+          "unreferenced_top_level_office_holder_tenure",
+          """
+          <OfficeHolderCollection>
+            <OfficeHolderTenure objectId="office-ten-id"/>
+          </OfficeHolderCollection>
+          """,
+      ),
+  )
+  def test_unreferenced_top_level_entity_succeeds(self, test_string):
     officeholder_rules.UnreferencedEntitiesOfficeholders(
         etree.fromstring(test_string), self._base_schema
     ).check()
