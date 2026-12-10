@@ -224,7 +224,7 @@ class SourceDirPathsAreUniqueTest(absltest.TestCase):
     )
 
 
-class SqsQueueNameIsFullyQualifiedArnTest(absltest.TestCase):
+class SqsQueueNameIsFullyQualifiedArnTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
@@ -243,43 +243,20 @@ class SqsQueueNameIsFullyQualifiedArnTest(absltest.TestCase):
 
     self.validator.check(etree.fromstring(feed_string))
 
-  def test_empty_sqs_queue_name_succeeds(self):
-    feed_string = """
+  @parameterized.named_parameters(
+      ("empty_sqs_queue_name", ""),
+      ("whitespace_sqs_queue_name", "   "),
+      ("valid_arn", "arn:aws:sqs:us-east-1:123456789012:my-queue"),
+      (
+          "valid_arn_with_whitespace",
+          "\n  arn:aws:sqs:us-east-1:123456789012:my-queue\n",
+      ),
+  )
+  def test_empty_or_valid_sqs_queue_name_succeeds(self, sqs_queue_name):
+    feed_string = f"""
       <Feed>
         <FeedId>test-feed</FeedId>
-        <SqsQueueName></SqsQueueName>
-      </Feed>
-      """
-
-    self.validator.check(etree.fromstring(feed_string))
-
-  def test_whitespace_sqs_queue_name_succeeds(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>   </SqsQueueName>
-      </Feed>
-      """
-
-    self.validator.check(etree.fromstring(feed_string))
-
-  def test_valid_arn_succeeds(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>arn:aws:sqs:us-east-1:123456789012:my-queue</SqsQueueName>
-      </Feed>
-      """
-
-    self.validator.check(etree.fromstring(feed_string))
-
-  def test_valid_arn_with_whitespace_succeeds(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>
-          arn:aws:sqs:us-east-1:123456789012:my-queue
-        </SqsQueueName>
+        <SqsQueueName>{sqs_queue_name}</SqsQueueName>
       </Feed>
       """
 
@@ -303,11 +280,35 @@ class SqsQueueNameIsFullyQualifiedArnTest(absltest.TestCase):
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
     self.assertEqual(context.exception.log_entry[0].lines, [4])
 
-  def test_arn_missing_parts_fails(self):
-    feed_string = """
+  @parameterized.named_parameters(
+      ("arn_missing_parts", "arn:aws:sqs:us-east-1"),
+      ("arn_non_sqs_service", "arn:aws:sns:us-east-1:123456789012:my-topic"),
+      ("arn_missing_region", "arn:aws:sqs::123456789012:my-queue"),
+      ("arn_missing_account", "arn:aws:sqs:us-east-1::my-queue"),
+      ("arn_missing_resource", "arn:aws:sqs:us-east-1:123456789012:"),
+      (
+          "arn_invalid_prefix",
+          "not-arn:aws:sqs:us-east-1:123456789012:my-queue",
+      ),
+      (
+          "arn_non_aws_partition_aws_cn",
+          "arn:aws-cn:sqs:us-east-1:123456789012:my-queue",
+      ),
+      (
+          "arn_non_aws_partition_aws_us_gov",
+          "arn:aws-us-gov:sqs:us-east-1:123456789012:my-queue",
+      ),
+      (
+          "arn_non_aws_partition_other",
+          "arn:other:sqs:us-east-1:123456789012:my-queue",
+      ),
+      ("arn_invalid_arn_exception", "arn:aws"),
+  )
+  def test_invalid_arn_fails(self, sqs_queue_name):
+    feed_string = f"""
       <Feed>
         <FeedId>test-feed</FeedId>
-        <SqsQueueName>arn:aws:sqs:us-east-1</SqsQueueName>
+        <SqsQueueName>{sqs_queue_name}</SqsQueueName>
       </Feed>
       """
 
@@ -315,93 +316,8 @@ class SqsQueueNameIsFullyQualifiedArnTest(absltest.TestCase):
       self.validator.check(etree.fromstring(feed_string))
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "SqsQueueName 'arn:aws:sqs:us-east-1' is not a valid fully qualified"
-        " ARN for feed test-feed.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
-
-  def test_arn_non_sqs_service_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>arn:aws:sns:us-east-1:123456789012:my-topic</SqsQueueName>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "SqsQueueName 'arn:aws:sns:us-east-1:123456789012:my-topic' is not a"
-        " valid fully qualified ARN for feed test-feed.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
-
-  def test_arn_missing_region_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>arn:aws:sqs::123456789012:my-queue</SqsQueueName>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "SqsQueueName 'arn:aws:sqs::123456789012:my-queue' is not a valid"
-        " fully qualified ARN for feed test-feed.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
-
-  def test_arn_missing_account_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>arn:aws:sqs:us-east-1::my-queue</SqsQueueName>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "SqsQueueName 'arn:aws:sqs:us-east-1::my-queue' is not a valid fully"
-        " qualified ARN for feed test-feed.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
-
-  def test_arn_missing_resource_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>arn:aws:sqs:us-east-1:123456789012:</SqsQueueName>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "SqsQueueName 'arn:aws:sqs:us-east-1:123456789012:' is not a valid"
-        " fully qualified ARN for feed test-feed.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
-
-  def test_arn_invalid_prefix_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>not-arn:aws:sqs:us-east-1:123456789012:my-queue</SqsQueueName>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "SqsQueueName 'not-arn:aws:sqs:us-east-1:123456789012:my-queue' is not"
-        " a valid fully qualified ARN for feed test-feed.",
+        f"SqsQueueName '{sqs_queue_name}' is not a valid fully qualified ARN"
+        " for feed test-feed.",
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
 
@@ -417,41 +333,6 @@ class SqsQueueNameIsFullyQualifiedArnTest(absltest.TestCase):
     self.assertEqual(
         context.exception.log_entry[0].message,
         "SqsQueueName 'my-queue' is not a valid fully qualified ARN.",
-    )
-    self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
-
-  def test_arn_non_aws_partition_fails(self):
-    for partition in ["aws-cn", "aws-us-gov", "other"]:
-      feed_string = f"""
-        <Feed>
-          <FeedId>test-feed</FeedId>
-          <SqsQueueName>arn:{partition}:sqs:us-east-1:123456789012:my-queue</SqsQueueName>
-        </Feed>
-        """
-
-      with self.assertRaises(loggers.ElectionError) as context:
-        self.validator.check(etree.fromstring(feed_string))
-      self.assertEqual(
-          context.exception.log_entry[0].message,
-          f"SqsQueueName 'arn:{partition}:sqs:us-east-1:123456789012:my-queue'"
-          " is not a valid fully qualified ARN for feed test-feed.",
-      )
-      self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
-
-  def test_arn_invalid_arn_exception_fails(self):
-    feed_string = """
-      <Feed>
-        <FeedId>test-feed</FeedId>
-        <SqsQueueName>arn:aws</SqsQueueName>
-      </Feed>
-      """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(feed_string))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "SqsQueueName 'arn:aws' is not a valid fully qualified ARN for feed"
-        " test-feed.",
     )
     self.assertEqual(context.exception.log_entry[0].elements[0].tag, "Feed")
 
