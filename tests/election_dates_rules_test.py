@@ -2,12 +2,13 @@
 """Unit test for election_dates_rules.py."""
 
 from absl.testing import absltest
+from absl.testing import parameterized
 from civics_cdf_validator import loggers
 from civics_cdf_validator.rulesets import election_dates_rules
 from lxml import etree
 
 
-class UnreferencedEntitiesElectionDatesTest(absltest.TestCase):
+class UnreferencedEntitiesElectionDatesTest(parameterized.TestCase):
   _base_schema = etree.fromstring(b"""<?xml version="1.0" encoding="UTF-8"?>
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
     </xs:schema>
@@ -46,10 +47,14 @@ class UnreferencedEntitiesElectionDatesTest(absltest.TestCase):
         " the feed.",
     )
 
-  def test_unreferenced_child_gp_unit_fails(self):
-    test_string = """
-    <GpUnit objectId="gpunit-id">
-    </GpUnit>
+  @parameterized.named_parameters(
+      ("child_gp_unit", "GpUnit", "gpunit-id"),
+      ("office", "Office", "office-id"),
+  )
+  def test_unreferenced_entity_fails(self, entity_type, object_id):
+    test_string = f"""
+    <{entity_type} objectId="{object_id}">
+    </{entity_type}>
     """
 
     with self.assertRaises(loggers.ElectionError) as context:
@@ -58,24 +63,8 @@ class UnreferencedEntitiesElectionDatesTest(absltest.TestCase):
       ).check()
     self.assertEqual(
         context.exception.log_entry[0].message,
-        "Element of type GpUnit with object id gpunit-id is not referenced by"
-        " anything else in the feed.",
-    )
-
-  def test_unreferenced_office_fails(self):
-    test_string = """
-    <Office objectId="office-id">
-    </Office>
-    """
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      election_dates_rules.UnreferencedEntitiesElectionDates(
-          etree.fromstring(test_string), self._base_schema
-      ).check()
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "Element of type Office with object id office-id is not referenced by"
-        " anything else in the feed.",
+        f"Element of type {entity_type} with object id {object_id} is not"
+        " referenced by anything else in the feed.",
     )
 
   def test_unreferenced_top_level_election_and_contest_succeeds(self):

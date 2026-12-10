@@ -8,6 +8,7 @@ import io
 import sys
 
 from absl.testing import absltest
+from absl.testing import parameterized
 from civics_cdf_validator import base
 from civics_cdf_validator import gpunit_rules
 from civics_cdf_validator import loggers
@@ -413,7 +414,7 @@ class DateRuleTest(absltest.TestCase):
     )
 
 
-class PartialDateTest(absltest.TestCase):
+class PartialDateTest(parameterized.TestCase):
 
   def test_init_year_sets_year(self):
     partial_date_validator = base.PartialDate.init_partial_date("2021")
@@ -433,8 +434,15 @@ class PartialDateTest(absltest.TestCase):
     self.assertEqual(partial_date_validator.month, 10)
     self.assertEqual(partial_date_validator.year, 2021)
 
-  def test_init_invalid_day_returns_none(self):
-    partial_date = base.PartialDate.init_partial_date("2022-2-30")
+  @parameterized.named_parameters(
+      ("invalid_day", "2022-2-30"),
+      ("invalid_month", "2022-32-24"),
+      ("invalid_year", "20313"),
+      ("year_month_with_month_above_twelve", "2022-13"),
+  )
+  def test_init_invalid_date_returns_none(self, date_string):
+    partial_date = base.PartialDate.init_partial_date(date_string)
+
     self.assertIsNone(partial_date)
 
   def test_less_than_year_only_returns_true(self):
@@ -466,31 +474,21 @@ class PartialDateTest(absltest.TestCase):
   def test_equal_to_complete_date_returns_true(self):
     self.assertEqual(base.PartialDate(2020, 1, 1), base.PartialDate(2020, 1, 1))
 
-  def test_is_older_than_returns_difference_in_months(self):
-    partial_date_older = base.PartialDate(2021, 3, 12)
-    partial_date_younger = base.PartialDate(2021, 11, 2)
-    self.assertEqual(partial_date_older.is_older_than(partial_date_younger), 8)
-
-  def test_year_only_is_older_than_complete_date_returns_difference_in_years(
-      self,
+  @parameterized.named_parameters(
+      ("in_months", (2021, 3, 12), (2021, 11, 2), 8),
+      ("year_only_to_complete_date_in_years", (2020,), (2021, 12, 21), 1),
+      ("complete_to_partial_date_in_months", (2021, 6, 30), (2021, 11), 5),
+      ("year_only_to_partial_date_in_years", (2020,), (2021, 11), 1),
+  )
+  def test_is_older_than_returns_difference(
+      self, older_date_parts, younger_date_parts, expected_difference
   ):
-    partial_date_year = base.PartialDate(2020, None, None)
-    complete_date = base.PartialDate(2021, 12, 21)
-    self.assertEqual(partial_date_year.is_older_than(complete_date), 1)
+    older_date = base.PartialDate(*older_date_parts)
+    younger_date = base.PartialDate(*younger_date_parts)
 
-  def test_complete_date_is_older_than_partial_date_returns_difference_in_months(
-      self,
-  ):
-    complete_start_date = base.PartialDate(2021, 6, 30)
-    partial_end_date = base.PartialDate(2021, 11, None)
-    self.assertEqual(complete_start_date.is_older_than(partial_end_date), 5)
-
-  def test_year_only_is_older_than_partial_date_returns_difference_in_years(
-      self,
-  ):
-    year_only_start_date = base.PartialDate(2020, None, None)
-    partial_end_date = base.PartialDate(2021, 11, None)
-    self.assertEqual(year_only_start_date.is_older_than(partial_end_date), 1)
+    self.assertEqual(
+        older_date.is_older_than(younger_date), expected_difference
+    )
 
   def test_is_only_year_date_returns_true(self):
     partial_date_year = base.PartialDate(2021, None, None)
@@ -516,43 +514,21 @@ class PartialDateTest(absltest.TestCase):
     partial_date_day = base.PartialDate(2021, 11, 2)
     self.assertFalse(partial_date_day.is_month_date())
 
-  def test_init_invalid_month_returns_none(self):
-    partial_date = base.PartialDate.init_partial_date("2022-32-24")
-    self.assertIsNone(partial_date)
-
-  def test_init_invalid_year_returns_none(self):
-    partial_date = base.PartialDate.init_partial_date("20313")
-    self.assertIsNone(partial_date)
-
-  def test_init_year_month_with_month_above_twelve_returns_none(self):
-    partial_date = base.PartialDate.init_partial_date("2022-13")
-
-    self.assertIsNone(partial_date)
-
   def test_init_year_month_with_december_returns_date(self):
     partial_date = base.PartialDate.init_partial_date("2022-12")
 
     self.assertEqual(partial_date.month, 12)
 
-  def test_str_year_only_returns_year(self):
-    partial_date = base.PartialDate(2020)
+  @parameterized.named_parameters(
+      ("year_only_returns_year", (2020,), "2020"),
+      ("year_month_returns_padded_month", (2020, 5), "2020-05"),
+      ("complete_date_returns_padded_date", (2020, 5, 7), "2020-05-07"),
+      ("undefined_date_returns_not_defined", (), "Not defined"),
+  )
+  def test_str(self, date_parts, expected_string):
+    partial_date = base.PartialDate(*date_parts)
 
-    self.assertEqual(str(partial_date), "2020")
-
-  def test_str_year_month_returns_padded_month(self):
-    partial_date = base.PartialDate(2020, 5)
-
-    self.assertEqual(str(partial_date), "2020-05")
-
-  def test_str_complete_date_returns_padded_date(self):
-    partial_date = base.PartialDate(2020, 5, 7)
-
-    self.assertEqual(str(partial_date), "2020-05-07")
-
-  def test_str_undefined_date_returns_not_defined(self):
-    partial_date = base.PartialDate()
-
-    self.assertEqual(str(partial_date), "Not defined")
+    self.assertEqual(str(partial_date), expected_string)
 
   def test_year_only_is_older_than_complete_date_in_same_year_returns_zero(
       self,
@@ -573,7 +549,7 @@ class PartialDateTest(absltest.TestCase):
     self.assertEqual(complete_date.is_older_than(month_date), 0)
 
 
-class MissingFieldRuleTest(absltest.TestCase):
+class MissingFieldRuleTest(parameterized.TestCase):
 
   def setUp(self):
     super(MissingFieldRuleTest, self).setUp()
@@ -642,108 +618,34 @@ class MissingFieldRuleTest(absltest.TestCase):
     self.validator.check(etree.fromstring(person))
 
   # check tests
-  def test_missing_field_fails(self):
-    person = """
+  @parameterized.named_parameters(
+      ("missing_field_fails", "", loggers.ElectionError),
+      ("missing_field_warns", "", loggers.ElectionWarning),
+      ("missing_field_raises_info", "", loggers.ElectionInfo),
+      (
+          "empty_field_fails",
+          "<FullName><Text></Text></FullName>",
+          loggers.ElectionError,
+      ),
+      (
+          "whitespace_field_fails",
+          "<FullName><Text>   </Text></FullName>",
+          loggers.ElectionError,
+      ),
+  )
+  def test_missing_field_raises_exception(self, full_name, exception_type):
+    person = f"""
       <Person objectId="123">
+        {full_name}
       </Person>
     """
     elements = {
         "Person": ["FullName//Text"],
     }
     self.validator.element_field_mapping = lambda: elements
-    self.validator.exception = loggers.ElectionError
+    self.validator.exception = exception_type
 
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(person))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "The element Person is missing field FullName//Text.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"), "123"
-    )
-
-  def test_missing_field_warns(self):
-    person = """
-      <Person objectId="123">
-      </Person>
-    """
-    elements = {
-        "Person": ["FullName//Text"],
-    }
-    self.validator.element_field_mapping = lambda: elements
-    self.validator.exception = loggers.ElectionWarning
-
-    with self.assertRaises(loggers.ElectionWarning) as context:
-      self.validator.check(etree.fromstring(person))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "The element Person is missing field FullName//Text.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"), "123"
-    )
-
-  def test_missing_field_raises_info(self):
-    person = """
-      <Person objectId="123">
-      </Person>
-    """
-    elements = {
-        "Person": ["FullName//Text"],
-    }
-    self.validator.element_field_mapping = lambda: elements
-    self.validator.exception = loggers.ElectionInfo
-
-    with self.assertRaises(loggers.ElectionInfo) as context:
-      self.validator.check(etree.fromstring(person))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "The element Person is missing field FullName//Text.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"), "123"
-    )
-
-  def test_empty_field_fails(self):
-    person = """
-      <Person objectId="123">
-        <FullName>
-          <Text></Text>
-        </FullName>
-      </Person>
-    """
-    elements = {
-        "Person": ["FullName//Text"],
-    }
-    self.validator.element_field_mapping = lambda: elements
-    self.validator.exception = loggers.ElectionError
-
-    with self.assertRaises(loggers.ElectionError) as context:
-      self.validator.check(etree.fromstring(person))
-    self.assertEqual(
-        context.exception.log_entry[0].message,
-        "The element Person is missing field FullName//Text.",
-    )
-    self.assertEqual(
-        context.exception.log_entry[0].elements[0].get("objectId"), "123"
-    )
-
-  def test_whitespace_field_fails(self):
-    person = """
-      <Person objectId="123">
-        <FullName>
-          <Text>   </Text>
-        </FullName>
-      </Person>
-    """
-    elements = {
-        "Person": ["FullName//Text"],
-    }
-    self.validator.element_field_mapping = lambda: elements
-    self.validator.exception = loggers.ElectionError
-
-    with self.assertRaises(loggers.ElectionError) as context:
+    with self.assertRaises(exception_type) as context:
       self.validator.check(etree.fromstring(person))
     self.assertEqual(
         context.exception.log_entry[0].message,
